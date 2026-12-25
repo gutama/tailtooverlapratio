@@ -1,0 +1,23 @@
+\begin{tabular}{lrrrrrr}
+\toprule
+ & \multicolumn{2}{c}{TPM} & \multicolumn{2}{c}{Selected CI} & \multicolumn{2}{c}{DMRG}\\
+Predictor & RMSE & $\rho$ & RMSE & $\rho$ & RMSE & $\rho$\\
+\midrule
+$s_{\mathrm{TPM}}$: support for $\tau^2/\delta^2\le\epsilon/\Lambda$ & 0.33 & 0.95 & 0.37 & 0.93 & 0.59 & 0.21\\
+$s_{\mathrm{SKQD}}$: support for $\tau^2\le\epsilon/(4\Lambda)$ & 0.37 & 0.95 & 0.41 & 0.92 & 0.58 & 0.32\\
+support for TPM gapped condition & 0.44 & 0.92 & 0.49 & 0.90 & 0.57 & 0.40\\
+$\|\psi\|_1^2$ & 0.61 & 0.80 & 0.55 & 0.83 & 0.71 & -0.30\\
+$\tau_{100}^2$ & 0.87 & 0.72 & 0.92 & 0.67 & 0.59 & 0.03\\
+$\tau_{100}^2/\delta^2$, HF start & 0.92 & 0.66 & 0.89 & 0.68 & 0.62 & -0.07\\
+$\tau_{100}^2/\delta^2$, multi-reference start & 0.90 & 0.68 & 0.89 & 0.68 & 0.61 & -0.03\\
+$\tau^2/\delta^2$ at $s_{\mathrm{SKQD}}$ & 1.12 & 0.52 & 1.09 & 0.54 & 0.66 & -0.35\\
+stabilizer R\'enyi entropy $M_2$ & 1.00 & 0.58 & 1.00 & 0.59 & 0.54 & 0.21\\
+half-system entanglement $S$ & 1.16 & 0.46 & 1.13 & 0.49 & 0.55 & 0.32\\
+$k$ required by Theorem 8 & 1.07 & 0.53 & 1.00 & 0.59 & 0.72 & -0.56\\
+HF overlap $\delta^2$ & 1.14 & 0.50 & 1.08 & 0.56 & 0.84 & -0.54\\
+spectral gap $\Delta/\Lambda$ & 1.36 & 0.48 & 1.32 & 0.51 & 0.67 & -0.49\\
+baseline + $\tau_{100}^2/\delta^2$ & 0.79 & 0.76 & 0.84 & 0.71 & 0.65 & -0.02\\
+baseline: gap + HF overlap & 1.23 & 0.48 & 1.13 & 0.54 & 0.84 & -0.56\\
+size only ($\log\dim$) & 1.15 & 0.50 & 1.10 & 0.54 & 0.66 & -0.50\\
+\bottomrule
+\end{tabular}

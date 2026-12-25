@@ -1,0 +1,20 @@
+\begin{tabular}{lllrrr}
+\toprule
+Method & Target & Best predictor & RMSE & $s_{\mathrm{TPM}}$ & baseline\\
+\midrule
+TPM & $0.1\epsilon$ & $s_{\mathrm{SKQD}}$ & 0.13 & 0.19 & 1.32\\
+TPM & $\epsilon$ & $s_{\mathrm{TPM}}$ & 0.33 & 0.33 & 1.23\\
+TPM & $10\epsilon$ & $\|\psi\|_1^2$ & 0.54 & 0.57 & 1.08\\
+TPM & $\Delta/4$ & $\tau^2/\delta^2$ at $s_{\mathrm{SKQD}}$ & 0.94 & 1.94 & 1.07\\
+\midrule
+SCI & $0.1\epsilon$ & baseline + $s_{\mathrm{SKQD}}$ & 0.24 & 0.31 & 1.23\\
+SCI & $\epsilon$ & $s_{\mathrm{TPM}}$ & 0.37 & 0.37 & 1.13\\
+SCI & $10\epsilon$ & $\|\psi\|_1^2$ & 0.58 & 0.60 & 1.08\\
+SCI & $\Delta/4$ & $\tau^2/\delta^2$ at $s_{\mathrm{SKQD}}$ & 0.95 & 1.78 & 1.11\\
+\midrule
+DMRG & $0.1\epsilon$ & stabilizer R\'enyi entropy $M_2$ & 0.55 & 0.59 & 0.76\\
+DMRG & $\epsilon$ & stabilizer R\'enyi entropy $M_2$ & 0.54 & 0.59 & 0.84\\
+DMRG & $10\epsilon$ & support for TPM gapped condition & 0.45 & 0.47 & 0.75\\
+DMRG & $\Delta/4$ & baseline: gap + HF overlap & 0.71 & 1.02 & 0.71\\
+\bottomrule
+\end{tabular}
