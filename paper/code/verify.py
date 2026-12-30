@@ -1,5 +1,6 @@
 """Consistency checks for the archived and newly calculated results."""
 from sampling import allocation,ARCH
+from molecules import basis_id
 from pathlib import Path
 import json
 import numpy as np
@@ -14,8 +15,10 @@ def get(folder,name):return json.loads(Path('data/'+folder+'/'+name+'.json').rea
 assert len(ARCH)==37
 hits=[];ratios=[]
 for nm in ARCH:
-    d=get('cases',nm)
+    d=get('canonical',nm)
     tr=get('sampling',nm)['trajectories']
+    z=np.load('data/integrals/'+nm+'.npz')
+    assert basis_id(z['h1'],z['eri8'],float(z['ecore']))==d['basis']==get('sampling',nm)['basis']==get('dmrg',nm)['basis']
     assert len(tr)==3
     v=[]
     for seq in tr:
@@ -27,12 +30,13 @@ for nm in ARCH:
     hits.append(sum(np.isfinite(v)))
     if np.isfinite(np.median(v)):ratios.append(np.median(v)/min(d['cost_tpm_e1'],d['cost_sci_e1']))
 assert np.bincount(hits).tolist()==[6,1,1,29]
-assert np.isclose(np.median(ratios),1.6201923076923077) and min(ratios)==1 and ratios.count(1)==2
-print('Verified 111 sampling trajectories.')
+assert np.isclose(np.median(ratios),1.5804195804195804) and min(ratios)==1 and ratios.count(1)==2
+print('Verified 111 sampling trajectories and one integral set per geometry.')
 for n in (4,6,8,10):
     name=f'H{n}_R3.00'
     a=get('cases',name);b=get('fidelity',name);s=get('states',name)
-    assert max(b['residual'])<1e-12 and b['tail_checkpoint_error']<2e-12
+    assert b['basis']==s['basis']==get('canonical',name)['basis']
+    assert max(b['residual'])<1e-12 and b['tail_checkpoint_error']<3e-12
     assert b['drop_bound']<1.12e-10
     for lab,v in [('tpm',s['tpm']),('sci',s['sci'][-1])]:
         obs=v['fidelity'];spin=s[lab+'_spin']

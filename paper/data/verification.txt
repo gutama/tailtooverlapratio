@@ -1,5 +1,5 @@
 Exact shot schedules passed for K=1,3,10,30,100.
-Verified 111 sampling trajectories.
+Verified 111 sampling trajectories and one integral set per geometry.
 H4_R3.00 tpm mHa 0.410107 fidelity 0.8302306 ceiling 0.8708334
 H4_R3.00 sci mHa 0.40987 fidelity 0.8304272 ceiling 0.9122242
 H6_R3.00 tpm mHa 0.825446 fidelity 0.6472695 ceiling 0.7427252

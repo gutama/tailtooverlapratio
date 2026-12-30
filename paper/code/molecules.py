@@ -76,6 +76,34 @@ def molecule_geometry(kind, R):
 CAS_SPEC = {"N2": (6, 6)}  # (n_active_orbitals, n_active_electrons); default (4, 4)
 
 
+DEGENERATE = 1e-6  # Ha, orbitals closer than this share one rotation-invariant subspace
+
+
+def align_degenerate(mol, C, e):
+    """Fix the arbitrary rotation inside degenerate orbital pairs. A pi pair of N2
+    becomes the partners polarized toward either atom when RHF breaks the symmetry between the
+    atoms, and the (x, y) partners otherwise. Other orbitals are returned unchanged."""
+    C = C.copy()
+    labels = mol.ao_labels(fmt=None)
+    px = [i for i, l in enumerate(labels) if l[2] + l[3] == "2px"]
+    first = [i for i, l in enumerate(labels) if l[0] == 0]
+    i = 0
+    while i < len(e):
+        j = i + 1
+        while j < len(e) and abs(e[j] - e[i]) < DEGENERATE:
+            j += 1
+        if j - i > 1:
+            assert j - i == 2 and len(px)
+            w, U = np.linalg.eigh(C[first, i:j].T @ C[first, i:j])
+            if w[1] - w[0] < 1e-4:
+                w, U = np.linalg.eigh(C[px, i:j].T @ C[px, i:j])
+                assert w[0] < 1e-8
+            assert w[1] - w[0] > 1e-4
+            C[:, i:j] = C[:, i:j] @ U[:, ::-1]
+        i = j
+    return C
+
+
 def molecule_case(kind, R, basis="sto-3g", build_matrix=True):
     from pyscf import gto, scf, mcscf, ao2mo
     atoms, nfrozen = molecule_geometry(kind, R)
@@ -89,6 +117,7 @@ def molecule_case(kind, R, basis="sto-3g", build_matrix=True):
     if not np.allclose(mo1, mf.mo_coeff):
         dm = mf.make_rdm1(mo1, mf.mo_occ)
         mf.kernel(dm0=dm)
+    mf.mo_coeff = align_degenerate(mol, mf.mo_coeff, mf.mo_energy)
     norb_tot = mol.nao
     nel_tot = mol.nelectron
     norb = norb_tot - nfrozen
@@ -100,3 +129,26 @@ def molecule_case(kind, R, basis="sto-3g", build_matrix=True):
     H = det_hamiltonian(h1, eri, norb, nelec, ecore) if build_matrix else None
     return dict(H=H, mol=mol, mf=mf, h1=h1, eri=eri, ecore=ecore, norb=norb, nelec=nelec,
                 nfrozen=nfrozen, ref=0, n=2 * norb, e_hf=mf.e_tot)
+
+
+def basis_id(h1, eri8, ecore):
+    """Identifier of one integral set, stored with every canonical-basis result."""
+    import hashlib
+    d = hashlib.sha256()
+    for a in (h1, eri8, np.array([ecore])):
+        d.update(np.ascontiguousarray(a, dtype="<f8").tobytes())
+    return d.hexdigest()[:16]
+
+
+def load_case(name, build_matrix=True):
+    """Hamiltonian from the integrals saved by integrals.py. Every canonical calculation uses
+    this one, so solvers, predictors and sampling share the same determinants."""
+    from pyscf import ao2mo
+    z = np.load("data/integrals/" + name + ".npz")
+    h1, eri8, ecore = z["h1"], z["eri8"], float(z["ecore"])
+    ident = basis_id(h1, eri8, ecore)
+    norb, nelec = len(h1), tuple(int(i) for i in z["nelec"])
+    eri = ao2mo.restore(1, eri8, norb)
+    H = det_hamiltonian(h1, eri, norb, nelec, ecore) if build_matrix else None
+    return dict(name=name, H=H, h1=h1, eri=eri, ecore=ecore, norb=norb, nelec=nelec, basis=ident,
+                ref=0, n=2 * norb, group="molecule")

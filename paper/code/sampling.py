@@ -4,7 +4,7 @@ import csv,json,sys,time
 import numpy as np
 from scipy.sparse.linalg import expm_multiply,eigsh
 from scipy import sparse as sp
-from molecules import molecule_case
+from molecules import load_case
 ARCH={r['name']:r for r in csv.DictReader(open('data/orbitals.csv')) if r['orb']=='canonical'}
 
 def allocation(total,add,K):
@@ -59,9 +59,8 @@ def sample_cost(H,cd,E0,seed,eps=.0016):
 
 def run(name):
     row=ARCH[name]
-    kind,R=name.split('_R')
     t=time.time()
-    c=molecule_case(kind,float(R))
+    c=load_case(name)
     H=c['H']
     e0=float(row['E0']);width=float(row['Lambda'])
     print(name,'built',H.shape,H.nnz,'HF deviation',H[0,0]-float(row['Eref']),time.time()-t,flush=True)
@@ -73,6 +72,6 @@ def run(name):
         results.append(sample_cost(H,cd,e0,seed))
         print(name,seed,results[-1][-1],time.time()-t,flush=True)
     Path('data/sampling').mkdir(exist_ok=True)
-    Path('data/sampling/'+name+'.json').write_text(json.dumps(dict(name=name,K=10,HF=float(H[0,0]),trajectories=results)))
+    Path('data/sampling/'+name+'.json').write_text(json.dumps(dict(name=name,basis=c['basis'],K=10,HF=float(H[0,0]),trajectories=results)))
 if __name__=='__main__':
     for nm in sys.argv[1:] or ARCH: run(nm)

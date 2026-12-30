@@ -180,6 +180,8 @@ Random two-local & $N=8,12,16$, two seeds&8--16&6\\
 Molecular integrals come from PySCF~\cite{Sun2020}. We freeze two core orbitals in N$_2$ and C$_2$. Water keeps all seven orbitals with angle $104.5^\circ$. The reference is the RHF determinant. Exchange models use $J_1=1$ and a N\'eel reference. Random models use Gaussian $XX,ZZ,XZ,ZX,YY$ couplings on nearest and next-nearest neighbours and local $X,Z$ fields. Their reference minimizes the Hamiltonian diagonal.
 \clearpage
 \subsection{Solver budgets and checks}
+\paragraph{One orbital basis per molecule.} The $\pi$ orbitals of N$_2$ are exactly degenerate, so repeated RHF runs return different rotations of them. Energies do not change, but the determinants do. At 2.20~\AA, three rotations gave SCI budgets of 363, 2,712 and 3,136. We therefore fix the rotation in each degenerate pair. The partners are polarized toward either atom when RHF breaks the symmetry between the atoms, and lie along $x$ and $y$ otherwise. The resulting SCI budgets do not depend on the initial rotation. One saved set of integrals per geometry then supplies every canonical-basis calculation, and each result carries its identifier. We recomputed the spectrum, both sets of features, the SCI trajectories and the sampling for all 37 molecules, and the TPM search for all but \Hten\ at $R\ge2$~\AA, where we confirmed success at the archived cutoffs for both tolerances. For N$_2$ we also repeated the DMRG cost search. Outside N$_2$ and the two C$_2$ cases excluded in Section~\ref{sec:predict}, every TPM and SCI budget at the two tolerances matched the archive.
+
 \paragraph{TPM.} Starting from the reference $\phi_0$, each step keeps the $k$ largest magnitudes of $(E_{\max}I-H)\phi_t$ and normalizes. The archive uses exponential search followed by bisection on rounded powers of $\sqrt{2}$, including the full dimension. The search reuses runs across tolerances. A run stops at the strictest tolerance, at an iteration cap or when the improvement over a window is less than one fiftieth of the strictest tolerance. The nominal window is $\min(20000,\max(400,5\Lambda/\Delta))$. The cost is the reported successful cutoff. Stalling and nonmonotone search outcomes may obscure a smaller successful cutoff.
 
 \paragraph{SCI.} Following a CIPSI-type selection rule~\cite{Huron1973}, we diagonalize in the current space, then add up to $\lceil k/4\rceil$ configurations with the largest nonzero
@@ -187,7 +189,7 @@ $|\langle x|H|v\rangle|^2/\max(|E-H_{xx}|,10^{-12})$. We record the first size o
 
 \paragraph{DMRG.} The archived cost search uses two-site DMRG in block2~\cite{White1992,Zhai2023}, up to 20 sweeps per start with decreasing noise, and the better of two starts at each tested bond dimension. The grid consists of powers of two and the intervening values $3,6,12,\ldots,384$ up to 512. We use the stored energy records. Section~\ref{sec:dmrg} separately evaluates new fixed-$D$ calculations.
 
-\paragraph{State reconstruction.} The archived energy records do not contain solver wavefunctions. For Table~\ref{tab:chain} we rebuilt each Hamiltonian, retained the best TPM iterate over the recorded iteration count and reconstructed SCI at its recorded size. We solved for the lowest two eigenpairs independently and computed $F(k)$ from the sorted ground-state coefficients. Dropping matrix elements below $10^{-11}$~Ha introduced a perturbation with maximum absolute row sum at most $1.12\times10^{-10}$~Ha. The two eigenpair residual norms are below $10^{-12}$~Ha. Ground energies agree with the archive within $3\times10^{-14}$~Ha and sampled cumulative weights within $2\times10^{-12}$. We checked that $\|\mathbf S^2\psi_0\|<10^{-6}$ and verified the projection identity for both methods.
+\paragraph{State reconstruction.} The archived energy records do not contain solver wavefunctions. For Table~\ref{tab:chain} we rebuilt each Hamiltonian, retained the best TPM iterate over the recorded iteration count and reconstructed SCI at its recorded size. We solved for the lowest two eigenpairs independently and computed $F(k)$ from the sorted ground-state coefficients. Dropping matrix elements below $10^{-11}$~Ha introduced a perturbation with maximum absolute row sum at most $1.12\times10^{-10}$~Ha. The two eigenpair residual norms are below $10^{-12}$~Ha. Ground energies agree with the archive within $3\times10^{-14}$~Ha and sampled cumulative weights within $3\times10^{-12}$. We checked that $\|\mathbf S^2\psi_0\|<10^{-6}$ and verified the projection identity for both methods.
 
 \paragraph{An independent check from sparse records.}
 The archived \Hten\ weights alone imply useful ceilings. Since $F$ has nonincreasing increments, the mean of increments 725 through 1,000 is at least the mean of the next 1,000. Likewise the mean of 1,001 through 1,110 cannot exceed that of 501 through 1,000. Thus
@@ -197,7 +199,7 @@ The archived \Hten\ weights alone imply useful ceilings. Since $F$ has nonincrea
 \end{align*}
 Here $F(500)=0.562731$, $F(1000)=0.663897$ and $F(2000)=0.764921$ to six decimals. Direct diagonalization tightens both bounds. Neither calculation of $F$ requires the solver's choice of determinants.
 \clearpage
-\section{Which quantities predict an energy budget?}
+\section{Which quantities predict an energy budget?}\label{sec:predict}
 Let $\delta=|\langle\psi_0,\phi_0\rangle|$ and let $M$ be the sector dimension. Motivated by the sufficient tail conditions in Table~1 of Rajakumar et al.~\cite{Rajakumar2026}, we define
 \begin{equation}\label{eq:predict}
  \T=\min\{s:\tau_s^2\le\delta^2\epsilon/\Lambda\},\qquad
@@ -205,7 +207,7 @@ Let $\delta=|\langle\psi_0,\phi_0\rangle|$ and let $M$ be the sector dimension. 
 \end{equation}
 We use unit prefactor for the TPM feature as an empirical convention. The runtime results involve additional hypotheses, constants and operations. Neither feature is a necessary budget or a prediction of the number of shots. For example, in stretched \Hten, $\T=29{,}950$ while TPM reaches chemical accuracy at $k=724$. Correlation with an observed cutoff cannot establish that a sufficient runtime bound is tight.
 
-\paragraph{Evaluation.} We regress $\log_{10}$ cost on $\log_{10} M$ and the listed log features, using an intercept and training-fold standardization. We hold out each family in turn and pool the squared prediction errors by case. Quantities below $10^{-16}$ are floored for logarithms. A tail vanishes for $k\ge M$. The absolute tolerance is 0.0016~Ha for molecules and 0.0016 in spin coupling units. We recompute Eq.~\eqref{eq:predict} for a second tolerance $0.01(E_{\rm ref}-E_0)$, where $E_{\rm ref}=\langle\phi_0,H\phi_0\rangle$. For that target we use stored SCI and DMRG trajectories and the TPM searches supplemented by the archived relative-tolerance runs.
+\paragraph{Evaluation.} We regress $\log_{10}$ cost on $\log_{10} M$ and the listed log features, using an intercept and training-fold standardization. We hold out each family in turn and pool the squared prediction errors by case. Quantities below $10^{-16}$ are floored for logarithms. A tail vanishes for $k\ge M$. The absolute tolerance is 0.0016~Ha for molecules and 0.0016 in spin coupling units. We recompute Eq.~\eqref{eq:predict} for a second tolerance $0.01(E_{\rm ref}-E_0)$, where $E_{\rm ref}=\langle\phi_0,H\phi_0\rangle$. Both tolerances use the same sorted ground-state distribution in every case, so a looser tolerance never increases a support.
 
 \begin{center}
 \captionof{table}{Held-out root-mean-square error in $\log_{10}$ cost, 56 cases with resolved gap and reference weight. Every model includes size. Lower is better.}\label{tab:ranking}
@@ -216,26 +218,26 @@ We use unit prefactor for the TPM feature as an empirical convention. The runtim
 \cmidrule(lr){2-4}\cmidrule(lr){5-7}
 Added feature & TPM & SCI & DMRG & TPM & SCI & DMRG\\
 \midrule
-None & .586 & .554 & .650 & .528 & .530 & .680\\
-$\Delta/\Lambda,\delta^2$ & .586 & .498 & .564 & .440 & .379 & .583\\
-$\tau_{100}^2$ & .599 & .571 & .643 & .550 & .548 & .675\\
-$\tau_{100}^2/\delta^2$ & .590 & .558 & .664 & .542 & .538 & .692\\
-$\|\psi_0\|_1^2$ & .509 & .416 & .652 & .593 & .552 & .661\\
-$\T$ & .346 & .439 & .692 & .432 & .519 & .745\\
-$\Q$ & .349 & .468 & .685 & .449 & .542 & .715\\
+None & .590 & .560 & .653 & .525 & .531 & .688\\
+$\Delta/\Lambda,\delta^2$ & .595 & .507 & .564 & .452 & .384 & .549\\
+$\tau_{100}^2$ & .603 & .579 & .645 & .548 & .550 & .683\\
+$\tau_{100}^2/\delta^2$ & .594 & .564 & .667 & .538 & .538 & .697\\
+$\|\psi_0\|_1^2$ & .499 & .411 & .654 & .579 & .545 & .677\\
+$\T$ & .338 & .431 & .692 & .423 & .511 & .739\\
+$\Q$ & .349 & .453 & .688 & .450 & .536 & .705\\
 \bottomrule
 \end{tabular*}
 \end{center}
-The fixed-$k$ ratio does little beyond size. At the absolute tolerance, $\T$ reduces the error for TPM by 0.240 and for SCI by 0.114. The $\ell_1$ feature performs slightly better for SCI. At the relative tolerance the SCI gain from $\T$ falls to 0.011.
+The fixed-$k$ ratio does little beyond size. At the absolute tolerance, $\T$ reduces the error for TPM by 0.252 and for SCI by 0.129. The $\ell_1$ feature performs slightly better for SCI. At the relative tolerance the SCI gain from $\T$ falls to 0.020.
 
-At the relative tolerance the gap and starting overlap set a stronger baseline than size. There $\Delta/\Lambda$ and $\delta^2$ together predict SCI cost better than $\T$, with errors of 0.379 and 0.519, and nearly match it for TPM, with 0.440 and 0.432. They also give the lowest DMRG error at both tolerances, where $\T$ does worse than size alone. The advantage of $\T$ over this baseline is therefore almost entirely confined to the absolute tolerance, where it is 0.241 for TPM and 0.058 for SCI. The baseline uses two features and $\T$ one. Both need the exact ground state.
+At the relative tolerance the gap and starting overlap set a stronger baseline than size. There $\Delta/\Lambda$ and $\delta^2$ together predict SCI cost better than $\T$, with errors of 0.384 and 0.511, while $\T$ keeps a small lead for TPM, with 0.423 against 0.452. The pair also gives the lowest DMRG error at both tolerances, where $\T$ does worse than size alone. The advantage of $\T$ over this baseline is therefore mostly confined to the absolute tolerance, where it is 0.256 for TPM and 0.076 for SCI. The baseline uses two features and $\T$ one. Both need the exact ground state.
 
- Deleting one family and repeating all remaining folds gives gains of $\T$ over size from $-0.005$ to $0.123$ for relative SCI, versus $0.085$ to $0.287$ for absolute SCI. This sensitivity matters because geometries within a chain series are related.
+Deleting one family and repeating all remaining folds gives gains of $\T$ over size from $-0.005$ to 0.129 for relative SCI, versus 0.095 to 0.295 for absolute SCI. This sensitivity matters because geometries within a chain series are related.
 
-We exclude C$_2$ at 1.60 and 2.00~\AA\ from the main regression because $\delta^2<10^{-12}$, with a gap below $10^{-9}$~Ha in the first case. Including all 58 archived eigenvectors as a sensitivity check gives absolute SCI errors of 0.557 for size and 0.439 with $\T$. For N$_2$ at 2.60~\AA, the relative rerun lacks a TPM crossing. We use the smallest recorded successful cutoff, 64, whose 4.137~mHa error meets the 5.253~mHa target.
+We exclude C$_2$ at 1.60 and 2.00~\AA\ because $\delta^2<10^{-12}$. The exact ground state is orthogonal to the reference within numerical precision, and its overlap is set by rounding. So are the budgets. At 1.60~\AA\ the archived TPM and SCI cutoffs of 2,896 and 3,390 became 2,048 and 2,712 in our rerun, and at 2.00~\AA\ TPM no longer reached the target at any tested cutoff.
 \clearpage
 \section{Estimating support without an exact spectral width}\label{sec:dmrg}
-The features in Eq.~\eqref{eq:predict} use the exact state and spectral width. To separate the two inputs we prepare a new matrix product state at bond dimension $D=16$ for each molecule. We run 40 seeded random starts in block2, each with up to 12 sweeps and an orbital ordering from the integral matrices, and keep the state with the lowest variational energy. This choice uses no exact data. We extract coefficients with cutoff $10^{-7}$ and normalize their squared magnitudes. We estimate $\Q$ twice from the same distribution, once with $\Lambda$ and once with an upper bound $W$ computed from integrals alone. We use the reference-independent $\Q$ because seven of the 37 retained expansions do not resolve the reference determinant at this cutoff, making estimates of $\delta^2$ unreliable.
+The features in Eq.~\eqref{eq:predict} use the exact state and spectral width. To separate the two inputs we prepare a new matrix product state at bond dimension $D=16$ for each molecule. We run 40 seeded random starts in block2, each with up to 12 sweeps and an orbital ordering from the integral matrices, and keep the state with the lowest variational energy. This choice uses no exact data. We extract coefficients with cutoff $10^{-7}$ and normalize their squared magnitudes. We estimate $\Q$ twice from the same distribution, once with $\Lambda$ and once with an upper bound $W$ computed from integrals alone. We use the reference-independent $\Q$ because eight of the 37 retained expansions do not resolve the reference determinant at this cutoff, making estimates of $\delta^2$ unreliable.
 
 Write the active Hamiltonian in first quantization as a scalar plus $\sum_i h_i+\sum_{i<j}g_{ij}$. Let $w(A)$ denote the largest minus the smallest eigenvalue. For $m$ active electrons,
 \begin{equation}
@@ -243,11 +245,11 @@ Write the active Hamiltonian in first quantization as a scalar plus $\sum_i h_i+
 \end{equation}
 Here $h$ includes the frozen-core potential and $g_{pr,qs}=(pq|rs)$ in chemists' notation. The bound follows by adding individual extremal expectation bounds before restricting to the antisymmetric sector. Replacing $\Lambda$ by $W$ tightens the tail tolerance. It cannot recover probability missing from the approximate state.
 
-\fig{dmrg}{Support $\Q$ estimated from a $D=16$ state. Panel a compares both widths with the exact support in 36 nondegenerate cases. Panel b shows the exact full configuration interaction (FCI) result in orange and both estimates in the same colors as panel a. Markers show the lowest-energy start. Vertical bars span all 40 starts.}
+\fig{dmrg}{Support $\Q$ estimated from a $D=16$ state. Panel a compares both widths with the exact support in the 35 molecular cases with resolved gap and reference weight. Panel b shows the exact full configuration interaction (FCI) result in orange and both estimates in the same colors as panel a. Markers show the lowest-energy start. Vertical bars span all 40 starts.}
 
-On all 37 geometries, $W/\Lambda$ ranges from 2.49 to 10.94, with median 5.08. The estimated support increases in 35 cases. Excluding degenerate C$_2$ at 1.60~\AA, Spearman correlations with exact $\Q$ are 0.960 for the exact width and 0.961 for $W$. Sector dimension alone gives 0.942. Median estimated-to-exact support ratios are 0.648 and 0.791. With $W$ the held-out errors are 0.666 for TPM and 0.696 for SCI, versus 0.725 and 0.712 for size alone, using only these 36 molecules and four molecular families.
+On all 37 geometries, $W/\Lambda$ ranges from 2.49 to 10.94, with median 5.08. The estimated support increases in 35 cases. Excluding C$_2$ at 1.60 and 2.00~\AA\ as above, Spearman correlations with exact $\Q$ are 0.964 for the exact width and 0.959 for $W$. Sector dimension alone gives 0.924. Median estimated-to-exact support ratios are 0.656 and 0.821. With $W$ the held-out errors are 0.607 for TPM and 0.552 for SCI, versus 0.622 and 0.594 for size alone, using only these 35 molecules and four molecular families.
 
-\paragraph{Energy errors and spread over starts.} These states are often poor. The lowest energy of 40 starts misses the exact energy by more than 1.6~mHa in 16 of 37 geometries. The errors reach 108.8~mHa for \Hten\ at 1.50~\AA\ and 322.6~mHa at 2.00~\AA. The estimate changes with the start in 22 geometries. If each molecule instead uses a single start, the rank correlation with $W$ stays between 0.946 and 0.966 across the 40 seeds, but the held-out error ranges from 0.632 to 0.827 for TPM and from 0.600 to 0.835 for SCI. Some seeds therefore do worse than size alone, and we do not regard the predictive gain as established.
+\paragraph{Energy errors and spread over starts.} These states are often poor. The lowest energy of 40 starts misses the exact energy by more than 1.6~mHa in 16 of 37 geometries. The errors reach 108.8~mHa for \Hten\ at 1.50~\AA\ and 322.6~mHa at 2.00~\AA. The estimate changes with the start in 22 geometries. If each molecule instead uses a single start, the rank correlation with $W$ stays between 0.963 and 0.977 across the 40 seeds. The held-out error ranges from 0.585 to 0.681 for TPM, so some seeds do worse than size alone, and from 0.531 to 0.578 for SCI. The gains are at most 0.063 for four related families, and we do not regard them as established.
 
 \begin{center}
 \captionof{table}{Support $\Q$ along the \Hten\ chain from $D=16$ states, using the exact width. The estimate comes from the lowest-energy start, whose energy error $e$ is in mHa. The range covers all 40 starts.}\label{tab:dmrg}
@@ -256,9 +258,9 @@ On all 37 geometries, $W/\Lambda$ ranges from 2.49 to 10.94, with median 5.08. T
 \toprule
 $R$ (\AA) & $e$ & Exact & Estimate & Range\\
 \midrule
-0.75 & 10.4 & 5,103 & 418 & 306--453\\
+0.75 & 10.3 & 5,103 & 410 & 301--450\\
 1.00 & 20.5 & 10,424 & 365 & 365--659\\
-1.50 & 108.8 & 24,235 & 478 & 478--479\\
+1.50 & 108.8 & 24,235 & 479 & 478--479\\
 2.00 & 322.6 & 27,692 & 1,024 & 569--16,664\\
 2.50 & 23.5 & 28,230 & 6,512 & 1,002--33,567\\
 3.00 & 4.2 & 28,079 & 16,172 & 2,219--32,303\\
@@ -279,7 +281,7 @@ We use the archived spectral endpoints and apply the matrix exponential to a vec
 
 \paragraph{Counting shots.} Cumulative checkpoints are $N=2^m$ for $m=4,\dots,22$. If the previous total is $T$, write $N-T=Kq+r$ with $0\le r<K$. Each state receives $q$ draws and the next $r$ states in cyclic order starting at $T\bmod K$ receive one more. This gives exactly $N$ draws and cumulative allocations differing by at most one. Rounding each batch upward for every state would instead use 80 draws at a nominal 64, and 16,440 at 16,384. All results here use the exact allocation in fresh simulations.
 
-\paragraph{Outcomes.} For each seed we record the first successful checkpoint and its support, assigning infinity to a miss. We take separate medians across seeds 1000--1002. Twenty-nine geometries succeed on all three seeds. Water at 3~\AA\ succeeds on two seeds, \Hten\ at 2.50~\AA\ on one, and six geometries on none. Thus 30 of 37 have a finite median. For these 30, the median ratio of sampled support to the smaller of the TPM and SCI budgets is 1.620. The ratio equals one on H$_6$ at 2~\AA\ and water at 0.96~\AA, and exceeds one on the other 28.
+\paragraph{Outcomes.} For each seed we record the first successful checkpoint and its support, assigning infinity to a miss. We take separate medians across seeds 1000--1002. Twenty-nine geometries succeed on all three seeds. Water at 3~\AA\ succeeds on two seeds, \Hten\ at 2.50~\AA\ on one, and six geometries on none. Thus 30 of 37 have a finite median. For these 30, the median ratio of sampled support to the smaller of the TPM and SCI budgets is 1.580, with all three measured on the same integrals. The ratio equals one on H$_6$ at 2~\AA\ and water at 0.96~\AA, and exceeds one on the other 28.
 
 \begin{center}
 \captionof{table}{Sampling outcomes along the \Hten\ chain at 1.6 mHa. A dash denotes a missed median crossing by $2^{22}$ draws. The final column compares dimensions.}\label{tab:sk}
@@ -301,7 +303,7 @@ $R$ (\AA) & Hits & Median shots & Sampled size & $\min(k_{\rm T},k_{\rm SCI})$ &
 The other five median misses are N$_2$ at 2.20 and 2.60~\AA, C$_2$ at 1.60 and 2.00~\AA, and water at 2.50~\AA. A three-seed median gives limited information about success probabilities. These comparisons omit evolution, state preparation, noise, determinant discovery work in the classical methods and the costs of repeated diagonalizations. They concern one reference, a fixed time grid and a finite budget. They cannot decide asymptotic quantum advantage~\cite{Lee2023}.
 \clearpage
 \section{Orbital choice changes the comparison}
-The ceiling $F(k)$ is a property of the exact state \emph{and} the orbital basis. We use the archived paired SCI trajectories to test how much the choice matters. In each of 37 geometries the alternatives to canonical RHF orbitals are CISD natural orbitals, ordered by occupation, and Boys-localized active orbitals. The frozen core is unchanged. The noncanonical runs select the lowest diagonal determinant in the new basis. Thus these results conflate representation and reference selection.
+The ceiling $F(k)$ is a property of the exact state \emph{and} the orbital basis. We use paired SCI trajectories to test how much the choice matters. They come from the archive except for N$_2$, recomputed in all three bases with the lowest CISD root from dense diagonalization, and the canonical C$_2$ runs of Section~\ref{sec:predict}. In each of 37 geometries the alternatives to canonical RHF orbitals are CISD natural orbitals, ordered by occupation, and Boys-localized active orbitals. The frozen core is unchanged. The noncanonical runs select the lowest diagonal determinant in the new basis. Thus these results conflate representation and reference selection.
 
 In \Hten\ at 0.75~\AA, canonical SCI uses 888 determinants and Boys SCI uses 61,694. At 2.50~\AA\ the ordering reverses, with 25,269 and 1,735 determinants. We examine two retrospective selection rules. Choose between canonical and Boys orbitals using the lower variational energy at one or nine determinants. Ties within $10^{-9}$~Ha favor canonical. Every trajectory contains both pilot sizes. The decision requires no exact ground-state label.
 
@@ -312,15 +314,15 @@ In \Hten\ at 0.75~\AA, canonical SCI uses 888 determinants and Boys SCI uses 61,
 \toprule
 Policy & Smaller & Equal & Larger & Ratio\\
 \midrule
-CISD natural orbitals & 11 & 19 & 7 & 0.997\\
-Boys orbitals & 13 & 3 & 21 & 1.454\\
-Lower starting energy & 13 & 21 & 3 & 0.649\\
-Lower nine-determinant energy & 12 & 24 & 1 & 0.614\\
+CISD natural orbitals & 12 & 19 & 6 & 0.973\\
+Boys orbitals & 12 & 4 & 21 & 1.499\\
+Lower starting energy & 12 & 22 & 3 & 0.657\\
+Lower nine-determinant energy & 11 & 25 & 1 & 0.622\\
 \bottomrule
 \end{tabular*}
 \end{center}
 
-The one-determinant rule selects a smallest or tied space in 34 cases, the nine-determinant rule in 35. Both have median ratio one. The largest error of the first rule occurs for water at 2~\AA, where it selects 290 determinants instead of 38. The nine-determinant rule corrects that choice. If $p$ is the pilot size and $k$ the final selected support, charging $p+\max(p,k)$ for both arms raises the two geometric ratios to 0.684 and 0.836. Even this accounting excludes integral transformations, the search of the Hamiltonian diagonal and repeated selections. These exploratory choices require evaluation on new geometries before any resource claim.
+The one-determinant rule selects a smallest or tied space in 34 cases, the nine-determinant rule in 35. Both have median ratio one. The largest error of the first rule occurs for water at 2~\AA, where it selects 290 determinants instead of 38. The nine-determinant rule corrects that choice. If $p$ is the pilot size and $k$ the final selected support, charging $p+\max(p,k)$ for both arms raises the two geometric ratios to 0.692 and 0.846. Even this accounting excludes integral transformations, the search of the Hamiltonian diagonal and repeated selections. These exploratory choices require evaluation on new geometries before any resource claim.
 
 \section{Discussion}
 The sharp fall in the energy cost of stretched \Hten\ has a direct interpretation. As the chain stretches from 2.50 to 3.00~\AA, the SCI support drops from 25,269 to 1,110 while the exact tail feature $\Q$ changes only from 28,230 to 28,079. At the latter spacing the ground-state distribution is still broad, yet energies of many excited states are close to the ground energy. A small determinant space can give a chemically accurate energy even when it necessarily excludes a large part of the ground state. The observed spin decomposition quantifies one contribution to this effect.

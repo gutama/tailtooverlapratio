@@ -6,7 +6,8 @@ block2 may give different local optima on different systems.
 """
 import numpy as np, json,tempfile,sys
 from pathlib import Path
-from sampling import ARCH,molecule_case
+from sampling import ARCH
+from molecules import load_case
 from pyblock2.driver.core import DMRGDriver,SymmetryTypes
 from block2 import Random
 STARTS=40
@@ -16,8 +17,7 @@ def support(p,W):
     tail=np.r_[np.cumsum(p[::-1])[::-1],0]
     return int(np.flatnonzero(tail<=EPS/(4*W))[0])
 def run(name):
-    kind,x=name.split('_R')
-    c=molecule_case(kind,float(x),build_matrix=False)
+    c=load_case(name,build_matrix=False)
     h,g=c["h1"],c["eri"]
     n=len(h); m=sum(c["nelec"])
     op=g.transpose(0,2,1,3).reshape(n*n,n*n)
@@ -45,7 +45,7 @@ def run(name):
             starts.append(dict(seed=seed,energy=float(e),weight=norm,ref=d2,s_exact=support(p,L),s_bound=support(p,W)))
             if best is None or e<best[0]: best=(e,p,starts[-1])
         e,p,b=best
-        out=dict(name=name,order=order.tolist(),energy=b['energy'],weight=b['weight'],ref=b['ref'],bound=W,exact=L,seed=b['seed'],starts=starts)
+        out=dict(name=name,basis=c['basis'],order=order.tolist(),energy=b['energy'],weight=b['weight'],ref=b['ref'],bound=W,exact=L,seed=b['seed'],starts=starts)
         Path('data/dmrg').mkdir(exist_ok=True)
         np.savez_compressed('data/dmrg/'+name+'.npz',prob=p)
         Path('data/dmrg/'+name+'.json').write_text(json.dumps(out))

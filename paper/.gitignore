@@ -1,6 +1,8 @@
 # Unpacked numerical inputs and locally regenerated versions
 /data/cases/
 /data/extra/
+/data/integrals/
+/data/canonical/
 /data/dmrg/
 /data/sampling/
 /data/weights.npy

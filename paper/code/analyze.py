@@ -8,13 +8,21 @@ def frame(folder):
     return pd.DataFrame([json.load(open(f)) for f in sorted(glob.glob('data/'+folder+'/*.json'))]).set_index('name')
 a=frame('cases').join(frame('extra/skqd_rel'))
 assert len(a)==58 and (a.eps_abs==.0016).all()
-assert (a.cost_sci_e1.notna() & a.cost_tpm_e1.notna() & a.cost_dmrg_e1.notna()).all()
-# A missing relative rerun does not negate a successful recorded trajectory.
-for name,r in a[a.cost_tpm_relE.isna()].iterrows():
-    ks=[int(k) for k,v in r.tpm_runs.items() if v['err_iter'] is not None and v['err_iter']<=r.eps_relE]
-    print('Relative TPM recovered',name,min(ks))
-    a.loc[name,'cost_tpm_relE']=min(ks)
-assert a[['cost_'+m+'_relE' for m in ('tpm','sci','dmrg')]].notna().all().all()
+spin=a.group!='molecule'
+assert spin.sum()==21
+# For the spin models both archived records must describe one distribution.
+assert (abs(a.tau2_k100-a.tau2_k100_relE)[spin].dropna()<1e-8).all() and np.allclose(a.d2_ref[spin],a.d2_ref_relE[spin],rtol=1e-6)
+# Molecules use one saved integral set, one ground-state vector and matched solver runs.
+can=frame('canonical')
+assert len(can)==37 and set(can.index)==set(a.index[~spin])
+base=['E0','E1','Emax','gap','Lambda','gamma','E_ref','d2_ref','l1','tau2_k100','s_tpm','s_skqd','eps_relE','s_tpm_relE','s_skqd_relE']
+for col in base+['cost_'+m+'_'+t for m in ('tpm','sci') for t in ('e1','relE','gap4')]+['cost_dmrg_e1','cost_dmrg_relE']:
+    a.loc[can.index,col]=can[col].astype(float)
+# With one distribution, a looser tolerance cannot need a larger support or budget.
+for f in ('s_tpm','s_skqd','cost_tpm','cost_sci','cost_dmrg'):
+    x,y=(f,f+'_relE') if f[0]=='s' else (f+'_e1',f+'_relE')
+    assert ((a[y]-a[x])*np.sign(a.eps_relE-.0016)).dropna().le(0).all(),f
+print('One distribution per case and monotone supports in all',len(a),'cases')
 a['tau']=a.tau2_k100.fillna(0.)
 a['ratio']=a.tau/a.d2_ref
 a['ell']=a.l1**2
@@ -39,8 +47,9 @@ def scores(data):
                 [('size',[]),('gap_ref',['gamma','d2_ref']),('tail',['tau']),('ratio',['ratio']),('l1sq',['ell']),('T',['s_tpm'+suf]),('Q',['s_skqd'+suf])]}
     return pd.DataFrame(out)
 primary=a[(a.gap>1e-9)&(a.d2_ref>1e-12)]
-assert len(primary)==56
-for label,data in [('resolved',primary),('all',a)]:
+assert len(primary)==56 and set(a.index)-set(primary.index)=={'C2_R1.60','C2_R2.00'}
+assert primary[['cost_'+m+'_'+t for m in ('tpm','sci','dmrg') for t in ('e1','relE')]].notna().all().all()
+for label,data in [('resolved',primary)]:
     scr=scores(data);print(label,len(data));print(scr.round(4).to_string());scr.to_csv('data/cv_'+label+'.csv')
     if label=='resolved':
         diff=[]
@@ -64,6 +73,7 @@ mol=a[a.group=='molecule'].copy()
 starts={}
 for name,r in mol.iterrows():
     d=json.load(open('data/dmrg/'+name+'.json'))
+    assert d['basis']==can.basis[name]
     prob=np.load('data/dmrg/'+name+'.npz')['prob']
     assert d['bound']>=r.Lambda-1e-8
     S=pd.DataFrame(d['starts']); starts[name]=S
@@ -81,7 +91,8 @@ for name,r in mol.iterrows():
 print('DMRG',mol.HF_missing.sum(),'missing, widths',mol.factor.min(),mol.factor.median(),mol.factor.max(), 'min norm',mol.norm.min())
 print('supports changed',sum(mol['bound']>mol.exact))
 mol[['s_skqd','exact','exact_min','exact_max','bound','bound_min','bound_max','factor','HF_missing','err','err_max','norm']].to_csv('data/dmrg_summary.csv')
-md=mol[mol.gap>1e-9]
+md=mol.loc[mol.index.isin(primary.index)]
+assert len(md)==35
 for label in ['dim','s_skqd','exact','bound']:
     print('D16',label,spearmanr(md[label],md.s_skqd).statistic, np.median(md[label]/md.s_skqd), *[cv(md,[] if label=='dim' else [label],'cost_'+m+'_e1') for m in ['tpm','sci']])
 miss=mol[mol.err>.0016]
@@ -108,6 +119,7 @@ for cap in [1,9]:
 r=[]
 for p in sorted(Path('data/sampling').glob('*.json')):
     d=json.loads(p.read_text());name=d['name'];rec=mol.loc[name]
+    assert d['basis']==can.basis[name]
     ends=[]
     for tr in d['trajectories']:
         assert all(row[0]==2**(i+4) for i,row in enumerate(tr))

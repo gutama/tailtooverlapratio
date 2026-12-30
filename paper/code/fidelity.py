@@ -3,13 +3,13 @@ The original numerical records use sparse tail checkpoints and no solver states.
 import numpy as np,json
 from pathlib import Path
 from scipy.sparse.linalg import eigsh
-from molecules import molecule_case
+from molecules import load_case
 import sys,time
 def run(name):
     t=time.time()
     d=json.loads(Path('data/cases/'+name+'.json').read_text())
-    kind,x=name.split('_R')
-    H=molecule_case(kind,float(x))['H']
+    c=load_case(name)
+    H=c['H']
     print(name,'built',time.time()-t,flush=True)
     # Drop round-off and bound the perturbation in spectral norm by the row norm.
     dr=0.
@@ -23,7 +23,7 @@ def run(name):
     res=np.linalg.norm(H@U-U*w,axis=0)
     F=np.cumsum(np.sort(U[:,0]**2)[::-1])
     s=[int(d['cost_'+method+'_e1']) for method in ('tpm','sci')]
-    out=dict(name=name,energies=w.tolist(),residual=res.tolist(),drop_bound=dr,archive_E0_difference=w[0]-d['E0'],gap=w[1]-w[0],F_tpm=F[s[0]-1],F_sci=F[s[1]-1],k90=int(np.searchsorted(F,.90)+1),k95=int(np.searchsorted(F,.95)+1),k99=int(np.searchsorted(F,.99)+1))
+    out=dict(name=name,basis=c['basis'],energies=w.tolist(),residual=res.tolist(),drop_bound=dr,archive_E0_difference=w[0]-d['E0'],gap=w[1]-w[0],F_tpm=F[s[0]-1],F_sci=F[s[1]-1],k90=int(np.searchsorted(F,.90)+1),k95=int(np.searchsorted(F,.95)+1),k99=int(np.searchsorted(F,.99)+1))
     out['tail_checkpoint_error']=max(abs(1-F[int(k[6:])-1]-v) for k,v in d.items() if k.startswith('tau2_k') and v is not None and int(k[6:])<=len(F))
     print(out,time.time()-t,flush=True)
     Path('data/fidelity').mkdir(exist_ok=True)

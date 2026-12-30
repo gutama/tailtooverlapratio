@@ -46,7 +46,7 @@ for k,lab,col,style in [('cost_sci_e1','1.6 mHa',navy,'o-'),('cost_sci_gap4',r'$
 b.semilogy(n,[t['k90'] for t in f],'s--',color=sea,label='90% minimum')
 b.set_xticks(n);b.set_xlabel('Hydrogen atoms');b.legend(frameon=False,fontsize=8.6)
 save('support')
-d=pd.read_csv('data/dmrg_summary.csv',index_col=0).drop(index='C2_R1.60')
+d=pd.read_csv('data/dmrg_summary.csv',index_col=0).drop(index=['C2_R1.60','C2_R2.00'])
 a,b=pair('a   DMRG support at bond dimension 16','b   H$_{10}$ across bond lengths',2.75)
 for key,lab,col,marker in [('exact','Exact width',navy,'o'),('bound','Integral bound',sea,'^')]:
     a.scatter(d.s_skqd,d[key],s=17,color=col,marker=marker,alpha=.82,label=lab)

@@ -3,7 +3,7 @@ import numpy as np,json,sys
 from pathlib import Path
 from scipy.sparse.linalg import eigsh
 from scipy.linalg import eigh
-from molecules import molecule_case
+from molecules import load_case
 
 def info(H,idx,v,g,e):
     return dict(size=len(idx),error=float(v@(H[idx][:,idx]@v)-e),fidelity=float((v@g[idx])**2))
@@ -22,7 +22,8 @@ def spin_metrics(n,h,g,e,idx,v):
     return dict(s2=s2,singlet=p,projected_fidelity=(g@u)**2,projected_error=u@(h@u)-e,projected_support_1e8=int(np.sum(abs(u)>1e-8)))
 def run(name):
     d=json.loads(Path('data/cases/'+name+'.json').read_text())
-    h=molecule_case(name.split('_')[0],3.)['H']
+    c=load_case(name)
+    h=c['H']
     print(name,'built',flush=True)
     # Same numerical cleanup as in fidelity.py
     h.data[abs(h.data)<1e-11]=0
@@ -62,7 +63,7 @@ def run(name):
         ids=np.flatnonzero(z)
         if len(ids)>k: ids=np.argpartition(-abs(z),k-1)[:k]
         idx=ids; v=z[idx]/np.linalg.norm(z[idx])
-    out=dict(name=name,tpm=info(h,ib,vb,g,e),best_step=step,tmax=n,sci=tr)
+    out=dict(name=name,basis=c['basis'],tpm=info(h,ib,vb,g,e),best_step=step,tmax=n,sci=tr)
     out['sci_spin']=scispin
     out['tpm_spin']=spin_metrics(nsite,h,g,e,ib,vb)
     if replay:
