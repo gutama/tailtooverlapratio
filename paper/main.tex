@@ -226,12 +226,16 @@ $\Q$ & .349 & .468 & .685 & .449 & .542 & .715\\
 \bottomrule
 \end{tabular*}
 \end{center}
-The fixed-$k$ ratio does little beyond size. At the absolute tolerance, $\T$ reduces the error for TPM by 0.240 and for SCI by 0.114. The $\ell_1$ feature performs slightly better for SCI. At the relative tolerance the SCI gain from $\T$ falls to 0.011. Deleting one family and repeating all remaining folds gives gains from $-0.005$ to $0.123$ for relative SCI, versus $0.085$ to $0.287$ for absolute SCI. This sensitivity matters because geometries within a chain series are related.
+The fixed-$k$ ratio does little beyond size. At the absolute tolerance, $\T$ reduces the error for TPM by 0.240 and for SCI by 0.114. The $\ell_1$ feature performs slightly better for SCI. At the relative tolerance the SCI gain from $\T$ falls to 0.011.
+
+At the relative tolerance the gap and starting overlap set a stronger baseline than size. There $\Delta/\Lambda$ and $\delta^2$ together predict SCI cost better than $\T$, with errors of 0.379 and 0.519, and nearly match it for TPM, with 0.440 and 0.432. They also give the lowest DMRG error at both tolerances, where $\T$ does worse than size alone. The advantage of $\T$ over this baseline is therefore almost entirely confined to the absolute tolerance, where it is 0.241 for TPM and 0.058 for SCI. The baseline uses two features and $\T$ one. Both need the exact ground state.
+
+ Deleting one family and repeating all remaining folds gives gains of $\T$ over size from $-0.005$ to $0.123$ for relative SCI, versus $0.085$ to $0.287$ for absolute SCI. This sensitivity matters because geometries within a chain series are related.
 
 We exclude C$_2$ at 1.60 and 2.00~\AA\ from the main regression because $\delta^2<10^{-12}$, with a gap below $10^{-9}$~Ha in the first case. Including all 58 archived eigenvectors as a sensitivity check gives absolute SCI errors of 0.557 for size and 0.439 with $\T$. For N$_2$ at 2.60~\AA, the relative rerun lacks a TPM crossing. We use the smallest recorded successful cutoff, 64, whose 4.137~mHa error meets the 5.253~mHa target.
 \clearpage
 \section{Estimating support without an exact spectral width}\label{sec:dmrg}
-The features in Eq.~\eqref{eq:predict} use the exact state and spectral width. To separate the two inputs we prepare a new matrix product state at bond dimension $D=16$ for each molecule. We use one block2 start, up to 12 sweeps and an orbital ordering from the integral matrices. We extract coefficients with cutoff $10^{-7}$ and normalize their squared magnitudes. We estimate $\Q$ twice from the same distribution, once with $\Lambda$ and once with an upper bound $W$ computed from integrals alone. We use the reference-independent $\Q$ because six of the 37 expansions do not resolve the reference determinant at this cutoff, making estimates of $\delta^2$ unreliable.
+The features in Eq.~\eqref{eq:predict} use the exact state and spectral width. To separate the two inputs we prepare a new matrix product state at bond dimension $D=16$ for each molecule. We run 40 seeded random starts in block2, each with up to 12 sweeps and an orbital ordering from the integral matrices, and keep the state with the lowest variational energy. This choice uses no exact data. We extract coefficients with cutoff $10^{-7}$ and normalize their squared magnitudes. We estimate $\Q$ twice from the same distribution, once with $\Lambda$ and once with an upper bound $W$ computed from integrals alone. We use the reference-independent $\Q$ because seven of the 37 retained expansions do not resolve the reference determinant at this cutoff, making estimates of $\delta^2$ unreliable.
 
 Write the active Hamiltonian in first quantization as a scalar plus $\sum_i h_i+\sum_{i<j}g_{ij}$. Let $w(A)$ denote the largest minus the smallest eigenvalue. For $m$ active electrons,
 \begin{equation}
@@ -239,11 +243,30 @@ Write the active Hamiltonian in first quantization as a scalar plus $\sum_i h_i+
 \end{equation}
 Here $h$ includes the frozen-core potential and $g_{pr,qs}=(pq|rs)$ in chemists' notation. The bound follows by adding individual extremal expectation bounds before restricting to the antisymmetric sector. Replacing $\Lambda$ by $W$ tightens the tail tolerance. It cannot recover probability missing from the approximate state.
 
-\fig{dmrg}{Support $\Q$ estimated from a $D=16$ state. Panel a compares both widths with the exact support in 36 nondegenerate cases. Panel b shows the exact full configuration interaction (FCI) result in orange and both estimates in the same colors as panel a.}
+\fig{dmrg}{Support $\Q$ estimated from a $D=16$ state. Panel a compares both widths with the exact support in 36 nondegenerate cases. Panel b shows the exact full configuration interaction (FCI) result in orange and both estimates in the same colors as panel a. Markers show the lowest-energy start. Vertical bars span all 40 starts.}
 
-On all 37 geometries, $W/\Lambda$ ranges from 2.49 to 10.94, with median 5.08. The estimated support increases in 35 cases. Excluding degenerate C$_2$ at 1.60~\AA, Spearman correlations with exact $\Q$ are 0.960 for the exact width and 0.962 for $W$. Sector dimension alone gives 0.942. Median estimated-to-exact support ratios are 0.680 and 0.782. With $W$ the held-out TPM error is 0.641 versus 0.725 for size alone, using only these 36 molecules and four molecular families.
+On all 37 geometries, $W/\Lambda$ ranges from 2.49 to 10.94, with median 5.08. The estimated support increases in 35 cases. Excluding degenerate C$_2$ at 1.60~\AA, Spearman correlations with exact $\Q$ are 0.960 for the exact width and 0.961 for $W$. Sector dimension alone gives 0.942. Median estimated-to-exact support ratios are 0.648 and 0.791. With $W$ the held-out errors are 0.666 for TPM and 0.696 for SCI, versus 0.725 and 0.712 for size alone, using only these 36 molecules and four molecular families.
 
-In \Hten\ at 3~\AA\ the exact support is 28,079. The estimates are 8,208 and 12,697. At 1.50~\AA\ the corresponding counts are 24,235, 479 and 501. High rank correlation therefore coexists with severe underestimation. This procedure removes the need for exact diagonalization in the width estimate, but coefficient enumeration can still be exponential, and one DMRG start can miss the relevant state.
+\paragraph{Energy errors and spread over starts.} These states are often poor. The lowest energy of 40 starts misses the exact energy by more than 1.6~mHa in 16 of 37 geometries. The errors reach 108.8~mHa for \Hten\ at 1.50~\AA\ and 322.6~mHa at 2.00~\AA. The estimate changes with the start in 22 geometries. If each molecule instead uses a single start, the rank correlation with $W$ stays between 0.946 and 0.966 across the 40 seeds, but the held-out error ranges from 0.632 to 0.827 for TPM and from 0.600 to 0.835 for SCI. Some seeds therefore do worse than size alone, and we do not regard the predictive gain as established.
+
+\begin{center}
+\captionof{table}{Support $\Q$ along the \Hten\ chain from $D=16$ states, using the exact width. The estimate comes from the lowest-energy start, whose energy error $e$ is in mHa. The range covers all 40 starts.}\label{tab:dmrg}
+\small
+\begin{tabular*}{.9\linewidth}{@{\extracolsep{\fill}}rrrrr@{}}
+\toprule
+$R$ (\AA) & $e$ & Exact & Estimate & Range\\
+\midrule
+0.75 & 10.4 & 5,103 & 418 & 306--453\\
+1.00 & 20.5 & 10,424 & 365 & 365--659\\
+1.50 & 108.8 & 24,235 & 478 & 478--479\\
+2.00 & 322.6 & 27,692 & 1,024 & 569--16,664\\
+2.50 & 23.5 & 28,230 & 6,512 & 1,002--33,567\\
+3.00 & 4.2 & 28,079 & 16,172 & 2,219--32,303\\
+\bottomrule
+\end{tabular*}
+\end{center}
+
+At 1.50~\AA\ every start underestimates the support by a factor of about 50, so the failure there is systematic. At 2.50 and 3.00~\AA\ single starts fall on both sides of the exact value and carry little information. High rank correlation over the whole set coexists with both problems. Forty starts do not guarantee the best state at $D=16$. A separate unseeded run at 2.00~\AA\ reached an error of 300.7~mHa. This procedure removes the need for exact diagonalization in the width estimate, but coefficient enumeration can still be exponential.
 \clearpage
 \section{Sampling at fixed shot budgets}
 \label{sec:sample}

@@ -56,5 +56,8 @@ a.legend(frameon=False,fontsize=8,loc='upper left')
 z=d.loc[d.index.str.startswith('H10')];R=[float(i.split('_R')[-1]) for i in z.index]
 for key,lab,col,marker in [('s_skqd','FCI',rust,'s'),('exact','Exact width',navy,'o'),('bound','Integral bound',sea,'^')]:
     b.semilogy(R,z[key],marker+'-',color=col,label=lab,ms=4)
+    if key!='s_skqd':
+        off=-.02 if key=='exact' else .02
+        b.vlines(np.array(R)+off,z[key+'_min'],z[key+'_max'],color=col,lw=1.1,alpha=.6)
 b.set(ylim=(100,47000),xlabel='Spacing (Å)',ylabel='Support');b.set_xticks([1,1.5,2,2.5,3])
 save('dmrg')

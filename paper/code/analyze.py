@@ -61,24 +61,39 @@ for n in [4,6,8,10]:
             assert s['size']<=x['cost_'+label+'_e1'] and s['fidelity']<j['F_'+label]+1e-8
             print(label,s)
 mol=a[a.group=='molecule'].copy()
+starts={}
 for name,r in mol.iterrows():
     d=json.load(open('data/dmrg/'+name+'.json'))
     prob=np.load('data/dmrg/'+name+'.npz')['prob']
     assert d['bound']>=r.Lambda-1e-8
+    S=pd.DataFrame(d['starts']); starts[name]=S
+    assert len(S)==40 and d['energy']==S.energy.min() and d['energy']>=r.E0-1e-8
     tail=np.r_[np.cumsum(prob[::-1])[::-1],0]
     for label,W in [('exact',d['exact']),('bound',d['bound'])]:
         mol.loc[name,label]=np.flatnonzero(tail<=.0016/(4*W))[0]
+        assert mol.loc[name,label]==S['s_'+label][S.energy.idxmin()]
+        mol.loc[name,label+'_min'],mol.loc[name,label+'_max']=S['s_'+label].min(),S['s_'+label].max()
     mol.loc[name,'HF_missing']=int(d['ref']==0)
     mol.loc[name,'factor']=d['bound']/d['exact']
     mol.loc[name,'err']=d['energy']-r.E0
+    mol.loc[name,'err_max']=S.energy.max()-r.E0
     mol.loc[name,'norm']=d['weight']
 print('DMRG',mol.HF_missing.sum(),'missing, widths',mol.factor.min(),mol.factor.median(),mol.factor.max(), 'min norm',mol.norm.min())
 print('supports changed',sum(mol['bound']>mol.exact))
-mol[['s_skqd','exact','bound','factor','HF_missing','err','norm']].to_csv('data/dmrg_summary.csv')
+mol[['s_skqd','exact','exact_min','exact_max','bound','bound_min','bound_max','factor','HF_missing','err','err_max','norm']].to_csv('data/dmrg_summary.csv')
 md=mol[mol.gap>1e-9]
 for label in ['dim','s_skqd','exact','bound']:
     print('D16',label,spearmanr(md[label],md.s_skqd).statistic, np.median(md[label]/md.s_skqd), *[cv(md,[] if label=='dim' else [label],'cost_'+m+'_e1') for m in ['tpm','sci']])
-print('H10_3.00',mol.loc['H10_R3.00',['s_skqd','exact','bound','factor','err','HF_missing']])
+miss=mol[mol.err>.0016]
+print('lowest of 40 starts misses 1.6 mHa',len(miss),'of',len(mol));print((miss.err*1000).round(2).to_string())
+print('any start misses',int((mol.err_max>.0016).sum()),'estimate varies over starts',int((mol.exact_max>mol.exact_min).sum()))
+one=[]
+for i in range(40):
+    t=md[['family','dim','s_skqd','cost_tpm_e1','cost_sci_e1']].copy()
+    for l in ['exact','bound']: t[l]=[float(starts[n]['s_'+l][i]) for n in t.index]
+    one.append({(l,c):v for l in ['exact','bound'] for c,v in [('rho',spearmanr(t[l],t.s_skqd).statistic),('ratio',np.median(t[l]/t.s_skqd)),('tpm',cv(t,[l],'cost_tpm_e1')),('sci',cv(t,[l],'cost_sci_e1'))]})
+print('one start per molecule, range over 40 seeds');print(pd.DataFrame(one).agg(['min','median','max']).round(3).T.to_string())
+print('H10');print(mol.loc[mol.index.str.startswith('H10'),['s_skqd','exact','exact_min','exact_max','bound','bound_min','bound_max','err','err_max']].to_string())
 orb=pd.read_csv('data/orbitals.csv')
 c,n,b=[orb[orb.orb==o].set_index('name').loc[mol.index] for o in ('canonical','cisdno','boys')]
 assert (c.SCI==mol.cost_sci_e1).all()
