@@ -1,343 +1,353 @@
-\documentclass[11pt]{article}
+\documentclass[11pt,a4paper]{article}
 \usepackage[T1]{fontenc}
 \usepackage[utf8]{inputenc}
 \usepackage{lmodern}
-\usepackage[margin=1in]{geometry}
-\usepackage{amsmath,amssymb,amsthm,bm}
-\usepackage{graphicx}
-\usepackage{booktabs}
-\usepackage{array}
-\usepackage{caption}
-\usepackage{microtype}
-\usepackage{xcolor}
-\usepackage[colorlinks=true,linkcolor=blue!50!black,citecolor=blue!50!black,urlcolor=blue!50!black]{hyperref}
-
-\newcommand{\stpm}{s_{\mathrm{TPM}}}
-\newcommand{\sskqd}{s_{\mathrm{SKQD}}}
-\captionsetup{font=small,labelfont=bf}
-
-\title{Does the tail-to-overlap ratio predict classical hardness of ground states?\\
-\large An empirical test of sample-based quantum diagonalization complexity on 66 Hamiltonians}
-\author{Ginanjar Utama\\[2pt]\small Institut Teknologi Bandung\\\small \href{mailto:ginanjar.utama@gmail.com}{ginanjar.utama@gmail.com}}
-\date{December 2026}
-
+\usepackage[a4paper,margin=25mm,top=24mm,bottom=24mm,headheight=14pt]{geometry}
+\usepackage{amsmath,amssymb,amsthm,graphicx,booktabs,caption,microtype,xcolor}
+\usepackage{fancyhdr}
+\definecolor{navy}{HTML}{163C59}
+\definecolor{sea}{HTML}{076D68}
+\usepackage[colorlinks=true,linkcolor=sea,citecolor=sea,urlcolor=sea,
+pdftitle={Chemical Accuracy Can Hide Low Ground-State Fidelity},pdfauthor={Ginanjar Utama}]{hyperref}
+\captionsetup{hypcap=false,font=small,labelfont={bf,color=navy},skip=6pt}
+\pagestyle{fancy}\fancyhf{}
+\fancyhead[L]{\footnotesize\color{navy}Chemical accuracy and ground-state fidelity}
+\fancyhead[R]{\footnotesize G. Utama}
+\fancyfoot[C]{\small\thepage}
+\renewcommand{\headrulewidth}{0.25pt}
+\setlength{\parindent}{1.2em}
+\setlength{\parskip}{2pt}
+\renewcommand{\arraystretch}{1.12}
+\newcommand{\T}{s_{\rm T}}
+\newcommand{\Q}{s_{\rm Q}}
+\newcommand{\Hten}{H$_{10}$}
+\newcommand{\ang}{\,\text{\AA}}
+\newcommand{\mha}{\,\mathrm{mHa}}
+\newcommand{\fig}[2]{\par\medskip\noindent\begin{minipage}{\linewidth}\centering\includegraphics[width=.985\linewidth]{figures/#1.pdf}\captionof{figure}{#2}\end{minipage}\par\medskip}
+\newtheorem{prop}{Proposition}
+\raggedbottom
 \begin{document}
-\maketitle
-
+\thispagestyle{plain}
+\begin{center}
+{\LARGE\bfseries\color{navy} Chemical Accuracy Can Hide\\[3pt] Low Ground-State Fidelity\par}
+\vspace{8pt}
+{\large Determinant support in stretched hydrogen chains\par}
+\vspace{14pt}
+{\large Ginanjar Utama\par}
+{\small Institut Teknologi Bandung\\
+\href{mailto:ginanjar.utama@gmail.com}{ginanjar.utama@gmail.com}\\[4pt] December 2026}
+\end{center}
 \begin{abstract}
-Rajakumar et al. recently bounded the cost of sample-based quantum diagonalization (SQD/SKQD) and of its classical counterpart, the truncated power method (TPM), using the ground-state weight $\tau^2$ outside its largest configurations, the overlap $\delta^2$ with a cheap starting state, and their ratio. We test whether these quantities predict the measured classical cost of reaching chemical accuracy on 66 Hamiltonians of up to 20 qubits: small molecules along bond-breaking coordinates, spin models, and factoring-style controls. Cost is measured for TPM, selected configuration interaction (SCI) and DMRG, and predictors are ranked on families held out of the fit. At a fixed number of configurations, $\tau^2/\delta^2$ is a weak predictor: better than spectral gap plus Hartree-Fock overlap, but no better than $\tau^2$ alone. The support size implied by the paper's own conditions predicts TPM and SCI cost to within a factor of about two, but this is close to restating what those methods do, and at a relative accuracy target its advantage over system size shrinks sharply for TPM and vanishes for SCI. Nothing we tried predicts DMRG cost. In noise-free simulations from the same starting state, SKQD needs a subspace a median 1.5 times larger than the cheaper of TPM and SCI and is never twice as cheap. No molecular family enters the regime where the bounds favour quantum sampling, in any of three orbital bases. A support size estimated from a bond-dimension-16 DMRG state tracks the exact one (Spearman 0.96). At these sizes the evidence is against a quantum-sampling advantage on these chemistry families, with the caveat that 20 qubits and a minimal basis are far from the asymptotic regime the bounds address.
+A variational energy within 1.6 millihartree of the ground energy can correspond to a wavefunction with most of its probability outside the ground state. We quantify this separation for four hydrogen chains at 3~\AA\ spacing in the STO-3G basis. In \Hten, the truncated power method and selected configuration interaction reach errors of 1.552 and 1.500 millihartree with 724 and 1,110 determinants. Direct overlaps with the full configuration interaction ground state give fidelities of 36.43\% and 36.44\%. Even the best states on those numbers of canonical determinants cannot exceed 61.95\% and 67.87\% fidelity, respectively. At least 5,112 determinants are needed for 90\%. Projecting the selected configuration interaction state onto the singlet sector raises its fidelity to 53.74\%. The spectral gap is only 0.228 millihartree. Requiring an error below one quarter of this gap raises the observed supports to 32,768 and 39,484. Across a broader benchmark of molecular and spin Hamiltonians, support estimated from the tail of the ground-state distribution helps predict some energy costs, but its usefulness depends on the target. We examine this dependence with orbital rotations, low-bond-dimension states and noise-free Krylov sampling.
 \end{abstract}
 
 \section{Introduction}
+A ground-state calculation can serve two different purposes. An energy difference may be sufficient to compare geometries. Preparing a state for a subsequent calculation may instead require large overlap with a particular eigenstate. The distinction matters near dissociation, where several spin states can have nearly the same energy.
 
-Sample-based quantum diagonalization (SQD) uses a quantum computer only to propose configurations; the Hamiltonian is then diagonalized classically in the subspace they span~\cite{RobledoMoreno2025}. Its Krylov variant, SKQD, samples from time-evolved states and comes with convergence guarantees~\cite{Yu2025}. Whether such methods can outperform classical ones on chemistry depends on the structure of the target ground state, a question that has been debated for quantum phase estimation as well~\cite{Lee2023}.
+Sample-based quantum diagonalization and its Krylov variant select configurations by measuring quantum states and then solve a classical eigenproblem in the sampled space~\cite{RobledoMoreno2025,Yu2025}. Theoretical guarantees for these methods and the truncated power method (TPM) depend on the probability outside the largest configurations and the overlap of a starting state with the ground state~\cite{Rajakumar2026}. A natural empirical question is what the same probabilities tell us about a solver that stops at a prescribed energy.
 
-Rajakumar, Lee, Molteni, Zhou, Robledo-Moreno, Sharma, Kirby and Deshpande~\cite{Rajakumar2026} recently made this question precise. They show that a classical truncated power method (TPM), which keeps only the $k$ largest amplitudes at each step, converges when the ground state is concentrated: when the weight $\tau_s^2$ outside its $s$ largest configurations is small relative to the overlap $\delta^2$ of the starting state. SKQD needs only that $\tau_s^2$ itself be small. The two conditions part ways when $\tau_s^2$ and $\delta^2$ both vanish while their ratio stays of order one and the spectral gap closes. In that regime, the paper argues, sampling from a quantum device can succeed where classical truncation cannot, and it constructs Feynman--Kitaev instances that realize it.
-
-This suggests a practical diagnostic: compute $\tau^2/\delta^2$ for a ground state and read off whether it is classically easy. Here we test that idea empirically. We ask three questions:
-\begin{enumerate}
-\item Does $\tau^2/\delta^2$, or a related quantity from the theory, predict the measured classical cost of reaching chemical accuracy better than simple baselines such as the spectral gap and the Hartree--Fock overlap?
-\item Does any real molecule land in the regime where the bounds favour quantum sampling?
-\item Can the winning predictor be estimated cheaply, without the exact ground state?
-\end{enumerate}
-We fixed stopping rules before the runs: if no predictor beat gap plus overlap we would report a negative result, and if no cheap estimate tracked the exact predictor we would treat the finding as theoretical only.
-
-The answers, at 20 qubits or fewer, are: the ratio at fixed $k$ is weak; the theory's own support condition is strong for TPM and selected CI but nearly tautological; nothing predicts DMRG; no molecule is in the favourable regime; and a modest DMRG calculation recovers the support size well enough to be useful. Three checks added afterwards (Section~\ref{sec:extra}) sharpen these answers: at a relative accuracy target the support predictor gains little over system size; simulated SKQD needs no fewer configurations than TPM or SCI; and the conclusions hold in natural and localized orbitals, where the localized basis also shows that a small overlap does not stop TPM.
-
-\section{Background}
-
-Let $|\psi\rangle=\sum_x\psi_x|x\rangle$ be the ground state of $H$ in a computational basis (Slater determinants for molecules, $Z$-basis product states for spins), with amplitudes ordered so that $|\psi_{x_1}|\ge|\psi_{x_2}|\ge\cdots$. Following Ref.~\cite{Rajakumar2026} (Eq.~3.3) define the tail
+We address that question by separating three quantities. The first is the support at which an algorithm meets the energy target. The second is the best fidelity possible at that support. The third is the fidelity of the actual state. The distinction lets us identify a limitation of the determinant basis even when a solver finds an excellent energy. We then ask how reliably the tail and the starting overlap predict the first quantity across families of Hamiltonians.
+\clearpage
+\section{Energy, fidelity and determinant support}
+Let $H$ act on a finite symmetry sector, with a unique normalized ground state $\psi_0$, ground energy $E_0$, gap $\Delta=E_1-E_0>0$ and spectral width $\Lambda=E_{\max}-E_0$. For a normalized state $v$, let $e(v)=\langle v,Hv\rangle-E_0$ and $f(v)=|\langle\psi_0,v\rangle|^2$. In an orthonormal configuration basis, sort $p_i=|\langle x_i,\psi_0\rangle|^2$ in decreasing order and define
 \begin{equation}
-\tau_s^2=\sum_{j>s}|\psi_{x_j}|^2 ,
+ F(k)=\sum_{i=1}^k p_i,\qquad \tau_k^2=1-F(k),\qquad
+ k_q=\min\{k:F(k)\ge q\}.
 \end{equation}
-the overlap $\delta=|\langle\psi|\phi_0\rangle|$ with a starting state $\phi_0$, the spectral range $\Lambda=E_{\max}-E_0$, the gap $\Delta=E_1-E_0$ and its relative value $\gamma=\Delta/\Lambda$. For a target error $\epsilon$ (relative error $\epsilon/\Lambda$), Table~1 of Ref.~\cite{Rajakumar2026} gives, up to constants, the tail conditions
+For molecules the configurations are Slater determinants in specified orbitals. Changing those orbitals generally changes $F$.
+
+\begin{prop}\label{prop}
+For states supported on at most $k$ configurations,
 \begin{align}
-\text{SKQD:}\quad & \tau_s^2\le \tfrac{\epsilon}{4\Lambda}, \label{eq:skqd}\\
-\text{TPM, error }\epsilon:\quad & \tau_s^2\le \sigma\,\delta^2\,\tfrac{\epsilon}{\Lambda}, \label{eq:tpm}\\
-\text{TPM, gapped:}\quad & \tau_s^2\le \sigma\,\gamma^2\min\!\left(\delta^2,\tfrac{\epsilon}{\Lambda}\right). \label{eq:tpmgap}
+ \max_{\|v\|=1,\,|\mathrm{supp}(v)|\le k} f(v)&=F(k),\label{eq:ceiling}\\
+ \Delta\tau_k^2\ \le\ \min_{\|v\|=1,\,|\mathrm{supp}(v)|\le k}e(v)
+ &\ \le\ \Lambda\tau_k^2.\label{eq:sandwich}
 \end{align}
-The TPM concentration bounds are stated through $\rho_k=\min_s[\tau_s+\|P_s\psi\|_1/\sqrt{k}]$ (gapped, Theorem~7) and $\nu_k=\min_s[2\tau_s^2/\delta+\|P_s\psi\|_1/\sqrt{k}]$ (gap-free, Theorem~8), where $P_s$ projects on the top $s$ configurations. The regime singled out in Section~4.2 of Ref.~\cite{Rajakumar2026} has $\tau_s^2\to0$ and $\delta^2\to0$ with $\tau_s^2/\delta^2=\Omega(1)$ and $\Delta\to0$: then Eq.~\eqref{eq:skqd} can hold at polynomial $s$ while Eq.~\eqref{eq:tpm} cannot.
+Consequently any such state with $e(v)\le\epsilon$ satisfies
+\begin{equation}\label{eq:window}
+ \max\{0,1-\epsilon/\Delta\}\ \le\ f(v)\ \le\ F(k).
+\end{equation}
+\end{prop}
+\begin{proof}
+On a fixed support $S$, Cauchy--Schwarz gives $f(v)\le\|P_S\psi_0\|^2$, where $P_S$ is the coordinate projector. The normalized projection attains equality whenever the projection is nonzero. Taking the largest $k$ probabilities proves Eq.~\eqref{eq:ceiling}. Expanding in energy eigenstates gives
+\begin{equation}\label{eq:spectral}
+ \Delta(1-f(v))\le\sum_{j>0}(E_j-E_0)|\langle\psi_j,v\rangle|^2
+ =e(v)\le\Lambda(1-f(v)).
+\end{equation}
+Apply the left inequality to every state and the right inequality to the normalized top-$k$ projection. Rearrangement gives Eq.~\eqref{eq:window}.
+\end{proof}
 
-We turn each condition into a \emph{support size}: the smallest $s$ for which it holds, with $\sigma=1$. We write $\sskqd$ for Eq.~\eqref{eq:skqd} and $\stpm$ for Eq.~\eqref{eq:tpm}. These are the natural ``cost predicted by the theory'' and sit alongside the ratio $\tau_k^2/\delta^2$ at fixed $k$, which is the quantity named in the hypothesis under test.
+These elementary inequalities answer different questions. A small gap can make the energy certificate vacuous even when the actual state is accurate. A low $F(k)$ rules out high fidelity for \emph{every} state of that size. For a target $q$, $k_q$ is the exact minimum support for fidelity alone. The state that attains it need not minimize energy. A stricter energy target $\epsilon=(1-q)\Delta$ guarantees $f\ge q$ and can require a larger support.
 
-\section{Benchmark and methods}
+\paragraph{Degeneracy.} For a ground-space projector $\Pi_0$, the energy bound uses $f=\|\Pi_0v\|^2$ and the gap above that space. The best fidelity on $S$ then equals $\|\Pi_0P_S\|_{\rm op}^2$. Sorting the amplitudes of one arbitrarily chosen ground vector can understate this maximum. All chain examples below have a resolved nondegenerate ground state in the chosen sector.
+\clearpage
+\section{Chemical accuracy along a stretched chain}
+\label{sec:chain}
+We use equally spaced linear H$_n$ chains with $n=4,6,8,10$ at $R=3\ang$. The basis consists of canonical restricted Hartree--Fock (RHF) orbitals in STO-3G, with $N_\alpha=N_\beta=n/2$. This fixes $S_z=0$ and permits several values of total spin. We use a total energy tolerance of $1.6\mha$ per chain, with $1\mha=10^{-3}$~Ha. We take the first successful selected configuration interaction (SCI) dimension and the successful TPM cutoff from the archived searches. We reconstruct both states at those budgets and compute their squared overlaps directly.
 
-\subsection{Hamiltonians}
+\fig{chains}{At fixed spacing, both methods remain below the energy threshold as the squared overlap decreases. Horizontal marks in panel b give the maximum possible fidelity at each method's support. The bars show direct overlaps of the reconstructed states.}
 
-Table~\ref{tab:bench} lists the 66 cases. Molecular Hamiltonians use the STO-3G basis and restricted Hartree--Fock orbitals from PySCF~\cite{Sun2020}, with two frozen core orbitals for N$_2$ and C$_2$; H$_2$O keeps all seven orbitals with the H--O--H angle fixed at $104.5^\circ$. We build the Hamiltonian exactly in the determinant basis and checked it against PySCF full CI to $10^{-7}$~Ha. Spin chains have open boundaries. Random 2-local models have Gaussian couplings on nearest and next-nearest neighbours for the operators $XX$, $ZZ$, $XZ$, $ZX$, $YY$ and on-site $X$ and $Z$ fields.
+\begin{center}
+\captionof{table}{Reconstructed states at 3~\AA. The error $e$ is in mHa. The columns $f$ and $F$ give achieved fidelity and the basis-dependent ceiling in percent.}\label{tab:chain}
+\small
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lrrrrrrrr@{}}
+\toprule
+&\multicolumn{4}{c}{TPM}&\multicolumn{4}{c}{SCI}\\
+\cmidrule(lr){2-5}\cmidrule(lr){6-9}
+Chain & $k$ & $e$ & $f$ & $F(k)$ & $k$ & $e$ & $f$ & $F(k)$\\
+\midrule
+H$_4$ & 6 & 0.410 & 83.02 & 87.08 & 7 & 0.410 & 83.04 & 91.22\\
+H$_6$ & 23 & 0.825 & 64.73 & 74.27 & 24 & 0.843 & 64.75 & 75.40\\
+H$_8$ & 91 & 1.298 & 48.98 & 62.40 & 75 & 1.348 & 48.98 & 57.49\\
+H$_{10}$ & 724 & 1.552 & 36.43 & 61.95 & 1,110 & 1.500 & 36.44 & 67.87\\
+\bottomrule
+\end{tabular*}
+\end{center}
 
-The controls follow the construction in Appendix~A of Ref.~\cite{Rajakumar2026}: a Feynman--Kitaev history Hamiltonian~\cite{Kitaev2002} for a toy ``witness'' circuit on $m=3$ work qubits (Hadamards, $r$ random two-qubit gates, their inverses, Hadamards and a final $X$ pattern), with history amplitudes biased by $\beta$ and a selector qubit that sets the energy offset $b$ (Eq.~2.14). We reproduce the paper's closed forms $\delta^2=\beta^2/4T$ and $\tau_1^2=\beta^2/4$ exactly. DMRG on the controls is run on the history block alone, since the selector sector traps the sweep.
+The \Hten\ sector contains $\binom{10}{5}^2=63{,}504$ determinants. The SCI trajectory illustrates how energy and fidelity can change at different rates. Growing the variational space from 888 to 1,110 determinants reduces the error from 1.6161 to 1.4998~mHa, crossing the threshold. Fidelity increases by only 0.00697 percentage points, from 36.4340\% to 36.4410\%.
 
-\begin{table}[htbp]
-\centering\small
-\caption{Benchmark. Qubits count spin orbitals (molecules) or spins.}
-\label{tab:bench}
-\begin{tabular}{llcr}
+The small energy error cannot be attributed to a small correlation energy. For canonical \Hten, $E_{\rm RHF}-E_0$ rises from 0.1083~Ha at 0.75~\AA\ to 1.3831~Ha at 3~\AA. Over the same interval the gap falls from 207.79 to 0.228~mHa. At the latter geometry, the mean excitation energy conditional on being outside the ground state is $e/(1-f)=2.36\mha$ for SCI. Substantial excited-state weight therefore has a small energy cost.
+\clearpage
+\section{What improves the state?}
+\subsection{Resolving the gap}
+For all four chains at 3~\AA, $\epsilon/\Delta>1$ at chemical accuracy. We therefore compare the original stopping rule with $\epsilon=\Delta/4$, which guarantees at least 75\% fidelity by Eq.~\eqref{eq:window}. We also compute the minimum number of determinants for 90\% fidelity from $F(k)$. These two tests serve distinct purposes. The first uses only an energy certificate once the gap is known. The second permits arbitrary coefficients chosen with full knowledge of the ground state.
+
+\fig{support}{The cumulative determinant weight of \Hten\ at 3~\AA\ sets a limit on state preparation (a). Points mark the ceilings at the two energy-selected supports. Across chains (b), $k_{0.90}$ is the least support for 90\% fidelity, while the two SCI curves give observed energy costs.}
+
+\begin{center}
+\captionof{table}{Support at the stricter energy target and at fixed fidelity. Both energy columns are in mHa. The last two columns are exact minima in the canonical basis up to diagonalization precision.}\label{tab:gap}
+\small
+\begin{tabular*}{.95\linewidth}{@{\extracolsep{\fill}}lrrrrrr@{}}
+\toprule
+Chain & $\Delta$ & $\Delta/4$ & TPM at $\Delta/4$ & SCI at $\Delta/4$ & $k_{0.90}$ & $k_{0.99}$\\
+\midrule
+H$_4$ & 0.4582 & 0.1146 & 23 & 19 & 7 & 11\\
+H$_6$ & 0.3419 & 0.0855 & 181 & 232 & 47 & 110\\
+H$_8$ & 0.2731 & 0.0683 & 2,896 & 2,712 & 443 & 1,220\\
+H$_{10}$ & 0.2277 & 0.0569 & 32,768 & 39,484 & 5,112 & 15,549\\
+\bottomrule
+\end{tabular*}
+\end{center}
+
+In \Hten, tightening the tolerance by a factor of 28.1 increases the observed TPM and SCI budgets by factors of 45.3 and 35.6. These factors depend on the search grids. The difference between 5,112 and 39,484 illustrates the cost of using an energy guarantee to control fidelity. It also reflects the way SCI finds its determinants. No claim of minimal energy cost follows from a successful run.
+
+\subsection{Restoring total spin}
+Since the ground state is a singlet, its squared overlap with $v$ factors into the probability of the singlet sector and the fidelity within that sector. With $\hbar=1$ we apply the projector
+\[
+ P_0=\prod_{J=1}^{n/2}\left(I-\frac{\mathbf S^2}{J(J+1)}\right),\qquad
+ f(v)=\|P_0v\|^2 f(P_0v/\|P_0v\|).
+\]
+\clearpage
+For \Hten, the reconstructed SCI state has $\langle\mathbf S^2\rangle=2.215$ and singlet weight 67.80\%. Projection raises its fidelity to 53.74\% and lowers its energy error to 1.251~mHa. Of the original probability, 32.20\% lies outside the singlet sector and another 31.36\% lies in the singlet sector orthogonal to the ground state. Thus both kinds of error are substantial. The projected state has 4,690 coefficients above $10^{-8}$ in magnitude, so the projection changes the support budget.
+
+\begin{center}
+\captionof{table}{Singlet projection of the same SCI states. Percentages refer to squared norms. The projected energy error is in mHa. Projection is applied after the energy search.}\label{tab:spin}
+\small
+\begin{tabular*}{.96\linewidth}{@{\extracolsep{\fill}}lrrrrr@{}}
+\toprule
+Chain & $\langle\mathbf S^2\rangle$ & Singlet weight & Initial $f$ & Projected $f$ & Error\\
+\midrule
+H$_4$ & 0.663 & 88.95 & 83.04 & 93.36 & 0.256\\
+H$_6$ & 1.195 & 80.08 & 64.75 & 80.86 & 0.648\\
+H$_8$ & 1.709 & 73.22 & 48.98 & 66.90 & 1.141\\
+H$_{10}$ & 2.215 & 67.80 & 36.44 & 53.74 & 1.251\\
+\bottomrule
+\end{tabular*}
+\end{center}
+TPM gives nearly the same decomposition for \Hten. Its singlet weight is 67.77\%, with projected fidelity 53.76\%. This test does not determine how an algorithm enforcing spin symmetry throughout selection would perform.
+
+\section{Benchmark and numerical protocol}
+We use the molecular and spin portion of the archived benchmark~\cite{archive}. Its 58 Hamiltonians span eight families. The four reconstructed chains form a subset. We count configurations for TPM and SCI, and bond dimension for the density matrix renormalization group (DMRG). Each quantity describes a particular solver. None measures total runtime.
+
+\begin{center}
+\captionof{table}{Benchmark used for the energy-cost analysis. Molecular distances are in \AA. The qubit count is the number of active spin orbitals or spin sites.}
+\small
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}llrr@{}}
 \toprule
 Family & Parameters & Qubits & Cases\\
 \midrule
-H$_n$ chains & $n=4,6,8,10$; $R=0.75,1.0,1.5,2.0,2.5,3.0$~\AA & 8--20 & 24\\
-N$_2$ & $R=1.1,1.4,1.8,2.2,2.6$~\AA, frozen core & 16 & 5\\
-H$_2$O & $R_{\mathrm{OH}}=0.96,1.5,2.0,2.5,3.0$~\AA & 14 & 5\\
-C$_2$ & $R=1.25,1.6,2.0$~\AA, frozen core & 16 & 3\\
-Heisenberg chain & $N=8,12,16,20$ & 8--20 & 4\\
-$J_1$--$J_2$ chain & $N=12,16,20$; $J_2=0.25,0.5,0.8$ & 12--20 & 9\\
-$J_1$--$J_2$ square & $4\times4$; $J_2=0,0.5$ & 16 & 2\\
-Random 2-local & $N=8,12,16$; two seeds & 8--16 & 6\\
-Factoring-style controls & $r=1$--$4$ gates; $\beta=0.3,1.0$ & 14--20 & 8\\
-\midrule
-Total & & & 66\\
+H$_n$ & $n=4,6,8,10$, $R=0.75,1,1.5,2,2.5,3$ & 8--20 & 24\\
+N$_2$ & $R=1.1,1.4,1.8,2.2,2.6$ &16&5\\
+H$_2$O & $R_{\rm OH}=0.96,1.5,2,2.5,3$ &14&5\\
+C$_2$ & $R=1.25,1.6,2$ &16&3\\
+Heisenberg & Open chain, $N=8,12,16,20$&8--20&4\\
+$J_1$--$J_2$ chain & $N=12,16,20$, $J_2=0.25,0.5,0.8$&12--20&9\\
+$J_1$--$J_2$ square & Open $4\times4$, $J_2=0,0.5$&16&2\\
+Random two-local & $N=8,12,16$, two seeds&8--16&6\\
 \bottomrule
-\end{tabular}
-\end{table}
+\end{tabular*}
+\end{center}
+Molecular integrals come from PySCF~\cite{Sun2020}. We freeze two core orbitals in N$_2$ and C$_2$. Water keeps all seven orbitals with angle $104.5^\circ$. The reference is the RHF determinant. Exchange models use $J_1=1$ and a N\'eel reference. Random models use Gaussian $XX,ZZ,XZ,ZX,YY$ couplings on nearest and next-nearest neighbours and local $X,Z$ fields. Their reference minimizes the Hamiltonian diagonal.
+\clearpage
+\subsection{Solver budgets and checks}
+\paragraph{TPM.} Starting from the reference $\phi_0$, each step keeps the $k$ largest magnitudes of $(E_{\max}I-H)\phi_t$ and normalizes. The archive uses exponential search followed by bisection on rounded powers of $\sqrt{2}$, including the full dimension. The search reuses runs across tolerances. A run stops at the strictest tolerance, at an iteration cap or when the improvement over a window is less than one fiftieth of the strictest tolerance. The nominal window is $\min(20000,\max(400,5\Lambda/\Delta))$. The cost is the reported successful cutoff. Stalling and nonmonotone search outcomes may obscure a smaller successful cutoff.
 
-\subsection{Reference states and predictors}
+\paragraph{SCI.} Following a CIPSI-type selection rule~\cite{Huron1973}, we diagonalize in the current space, then add up to $\lceil k/4\rceil$ configurations with the largest nonzero
+$|\langle x|H|v\rangle|^2/\max(|E-H_{xx}|,10^{-12})$. We record the first size on this trajectory that reaches the requested energy.
 
-The starting state $\phi_0$ is the Hartree--Fock determinant for molecules, the N\'eel state for Heisenberg and $J_1$--$J_2$ models (checkerboard on the square lattice), the lowest-diagonal configuration for random 2-local models, and the paper's initial state for the controls. For molecules we also compute $\delta^2$ for a CASSCF state (CAS(6,6) for N$_2$, CAS(4,4) otherwise) and for a multi-reference start.
+\paragraph{DMRG.} The archived cost search uses two-site DMRG in block2~\cite{White1992,Zhai2023}, up to 20 sweeps per start with decreasing noise, and the better of two starts at each tested bond dimension. The grid consists of powers of two and the intervening values $3,6,12,\ldots,384$ up to 512. We use the stored energy records. Section~\ref{sec:dmrg} separately evaluates new fixed-$D$ calculations.
 
-From each exact ground state we compute $\tau_k^2$ for $k$ from 1 to 5000 and at 0.1--10\% of the configurations; $\tau_k^2/\delta^2$; the support sizes $\stpm$, $\sskqd$ and that of Eq.~\eqref{eq:tpmgap}; the $k$ implied by Theorems~7 and~8; the $\ell_1$ norm $\|\psi\|_1^2$; the inverse participation ratio; the half-system von Neumann entropy (for molecules in an interleaved $\alpha\beta$ Jordan--Wigner ordering along a Fiedler orbital order); the stabilizer R\'enyi entropy $M_2$~\cite{Leone2022}, exactly by a Walsh--Hadamard transform for up to 12 qubits and by importance sampling above; and the gap.
+\paragraph{State reconstruction.} The archived energy records do not contain solver wavefunctions. For Table~\ref{tab:chain} we rebuilt each Hamiltonian, retained the best TPM iterate over the recorded iteration count and reconstructed SCI at its recorded size. We solved for the lowest two eigenpairs independently and computed $F(k)$ from the sorted ground-state coefficients. Dropping matrix elements below $10^{-11}$~Ha introduced a perturbation with maximum absolute row sum at most $1.12\times10^{-10}$~Ha. The two eigenpair residual norms are below $10^{-12}$~Ha. Ground energies agree with the archive within $3\times10^{-14}$~Ha and sampled cumulative weights within $2\times10^{-12}$. We checked that $\|\mathbf S^2\psi_0\|<10^{-6}$ and verified the projection identity for both methods.
 
-\subsection{Classical cost}
+\paragraph{An independent check from sparse records.}
+The archived \Hten\ weights alone imply useful ceilings. Since $F$ has nonincreasing increments, the mean of increments 725 through 1,000 is at least the mean of the next 1,000. Likewise the mean of 1,001 through 1,110 cannot exceed that of 501 through 1,000. Thus
+\begin{align*}
+ F(724)&\le F(1000)-0.276\,[F(2000)-F(1000)]\approx 0.63601,\\
+ F(1110)&\le F(1000)+0.220\,[F(1000)-F(500)]\approx 0.68615.
+\end{align*}
+Here $F(500)=0.562731$, $F(1000)=0.663897$ and $F(2000)=0.764921$ to six decimals. Direct diagonalization tightens both bounds. Neither calculation of $F$ requires the solver's choice of determinants.
+\clearpage
+\section{Which quantities predict an energy budget?}
+Let $\delta=|\langle\psi_0,\phi_0\rangle|$ and let $M$ be the sector dimension. Motivated by the sufficient tail conditions in Table~1 of Rajakumar et al.~\cite{Rajakumar2026}, we define
+\begin{equation}\label{eq:predict}
+ \T=\min\{s:\tau_s^2\le\delta^2\epsilon/\Lambda\},\qquad
+ \Q=\min\{s:\tau_s^2\le\epsilon/(4\Lambda)\}.
+\end{equation}
+We use unit prefactor for the TPM feature as an empirical convention. The runtime results involve additional hypotheses, constants and operations. Neither feature is a necessary budget or a prediction of the number of shots. For example, in stretched \Hten, $\T=29{,}950$ while TPM reaches chemical accuracy at $k=724$. Correlation with an observed cutoff cannot establish that a sufficient runtime bound is tight.
 
-The cost of a method is the smallest resource at which it reaches $E-E_0\le\epsilon$.
-\begin{itemize}
-\item \textbf{TPM.} $\phi_{t+1}=P_k(A\phi_t)/\|P_k(A\phi_t)\|$ with $A=E_{\max}I-H$, started from $\phi_0$, where $P_k$ keeps the $k$ largest amplitudes. A run succeeds if an iterate's energy reaches $\epsilon$; it stops if the best energy improves by less than $\epsilon/50$ over a window of $\min(2\times10^4,\max(400,5\Lambda/\Delta))$ iterations. The cost (configurations kept) is found by exponential search and bisection on a $\sqrt2$ grid in $k$. Diagonalizing $H$ on the final support gave the same costs at our main threshold.
-\item \textbf{Selected CI.} A CIPSI-type scheme~\cite{Huron1973} (compare heat-bath CI~\cite{Holmes2016}): starting from $\phi_0$, add about 25\% more configurations per step, ranked by the second-order importance $|\langle x|H|\psi_S\rangle|^2/|E-H_{xx}|$, and diagonalize variationally. Cost is the number of determinants.
-\item \textbf{DMRG.} Two-site DMRG~\cite{White1992} in block2~\cite{Zhai2023}: $S_z$-symmetric quantum-chemistry MPOs with Fiedler ordering for molecules, and Pauli-string MPOs for qubit models; 20 sweeps with decreasing noise and two random starts per bond dimension $D\in\{1,2,3,4,6,8,12,\dots,512\}$. Cost is the smallest $D$ that reaches $\epsilon$.
-\end{itemize}
+\paragraph{Evaluation.} We regress $\log_{10}$ cost on $\log_{10} M$ and the listed log features, using an intercept and training-fold standardization. We hold out each family in turn and pool the squared prediction errors by case. Quantities below $10^{-16}$ are floored for logarithms. A tail vanishes for $k\ge M$. The absolute tolerance is 0.0016~Ha for molecules and 0.0016 in spin coupling units. We recompute Eq.~\eqref{eq:predict} for a second tolerance $0.01(E_{\rm ref}-E_0)$, where $E_{\rm ref}=\langle\phi_0,H\phi_0\rangle$. For that target we use stored SCI and DMRG trajectories and the TPM searches supplemented by the archived relative-tolerance runs.
 
-\textbf{Accuracy targets.} For molecules $\epsilon=1.6$~mHa (chemical accuracy). For spin models we use the same number in units of the coupling, so that support sizes and costs fall in a comparable range. For the controls 1.6 is larger than the gap, so we use $\epsilon=\Delta/4$, the paper's $(b-a)/4$. To check sensitivity we repeat every ranking at $0.1\epsilon$, $10\epsilon$ and $\Delta/4$ for all cases. The support predictors are always computed at the main $\epsilon$.
+\begin{center}
+\captionof{table}{Held-out root-mean-square error in $\log_{10}$ cost, 56 cases with resolved gap and reference weight. Every model includes size. Lower is better.}\label{tab:ranking}
+\small
+\begin{tabular*}{.97\linewidth}{@{\extracolsep{\fill}}lrrrrrr@{}}
+\toprule
+&\multicolumn{3}{c}{Absolute tolerance}&\multicolumn{3}{c}{Relative tolerance}\\
+\cmidrule(lr){2-4}\cmidrule(lr){5-7}
+Added feature & TPM & SCI & DMRG & TPM & SCI & DMRG\\
+\midrule
+None & .586 & .554 & .650 & .528 & .530 & .680\\
+$\Delta/\Lambda,\delta^2$ & .586 & .498 & .564 & .440 & .379 & .583\\
+$\tau_{100}^2$ & .599 & .571 & .643 & .550 & .548 & .675\\
+$\tau_{100}^2/\delta^2$ & .590 & .558 & .664 & .542 & .538 & .692\\
+$\|\psi_0\|_1^2$ & .509 & .416 & .652 & .593 & .552 & .661\\
+$\T$ & .346 & .439 & .692 & .432 & .519 & .745\\
+$\Q$ & .349 & .468 & .685 & .449 & .542 & .715\\
+\bottomrule
+\end{tabular*}
+\end{center}
+The fixed-$k$ ratio does little beyond size. At the absolute tolerance, $\T$ reduces the error for TPM by 0.240 and for SCI by 0.114. The $\ell_1$ feature performs slightly better for SCI. At the relative tolerance the SCI gain from $\T$ falls to 0.011. Deleting one family and repeating all remaining folds gives gains from $-0.005$ to $0.123$ for relative SCI, versus $0.085$ to $0.287$ for absolute SCI. This sensitivity matters because geometries within a chain series are related.
 
-\subsection{Additional tests}
+We exclude C$_2$ at 1.60 and 2.00~\AA\ from the main regression because $\delta^2<10^{-12}$, with a gap below $10^{-9}$~Ha in the first case. Including all 58 archived eigenvectors as a sensitivity check gives absolute SCI errors of 0.557 for size and 0.439 with $\T$. For N$_2$ at 2.60~\AA, the relative rerun lacks a TPM crossing. We use the smallest recorded successful cutoff, 64, whose 4.137~mHa error meets the 5.253~mHa target.
+\clearpage
+\section{Estimating support without an exact spectral width}\label{sec:dmrg}
+The features in Eq.~\eqref{eq:predict} use the exact state and spectral width. To separate the two inputs we prepare a new matrix product state at bond dimension $D=16$ for each molecule. We use one block2 start, up to 12 sweeps and an orbital ordering from the integral matrices. We extract coefficients with cutoff $10^{-7}$ and normalize their squared magnitudes. We estimate $\Q$ twice from the same distribution, once with $\Lambda$ and once with an upper bound $W$ computed from integrals alone. We use the reference-independent $\Q$ because six of the 37 expansions do not resolve the reference determinant at this cutoff, making estimates of $\delta^2$ unreliable.
 
-\textbf{Simulated SKQD.} For each case we form $K=10$ Krylov states $e^{-iHj\Delta t}|\phi_0\rangle$, $j=0,\dots,K-1$, with $\Delta t=\pi/\Lambda$ and $H$ shifted to the middle of its spectrum, and sample configurations from each state's distribution $|\langle x|\psi_j\rangle|^2$. The total number of shots $N=2^m$ ($m=4,\dots,22$) is split evenly over the $K$ states; after each doubling we diagonalize $H$ in the span of the distinct sampled configurations. The SKQD cost is the smallest $N$, and the subspace size at that $N$, for which the subspace energy is within the target; we report the median of three seeds. The simulation is exact and noise-free. As a best case for any sampler we repeat the procedure sampling directly from the exact ground-state distribution $|\psi_x|^2$ (``ideal sampling''). Cases that $K=10$ misses within $2^{22}$ shots and whose dimension is at most $2\times10^4$ are repeated with $K=30$ and $K=100$. The subspace size is the classical post-processing cost of SKQD and is compared directly with the TPM and SCI costs.
+Write the active Hamiltonian in first quantization as a scalar plus $\sum_i h_i+\sum_{i<j}g_{ij}$. Let $w(A)$ denote the largest minus the smallest eigenvalue. For $m$ active electrons,
+\begin{equation}
+ \Lambda\le W=m\,w(h)+\tbinom{m}{2}w(g).
+\end{equation}
+Here $h$ includes the frozen-core potential and $g_{pr,qs}=(pq|rs)$ in chemists' notation. The bound follows by adding individual extremal expectation bounds before restricting to the antisymmetric sector. Replacing $\Lambda$ by $W$ tightens the tail tolerance. It cannot recover probability missing from the approximate state.
 
-\textbf{Other orbital bases.} Each of the 37 molecular cases is rebuilt in two further bases with the same frozen core: CISD natural orbitals (the active block of the CISD one-particle density matrix, ordered by occupation) and Boys-localized active orbitals. The starting state is the lowest-energy determinant in each basis. The ground-state energy is unchanged to $2\times10^{-10}$~Ha. We recompute all predictors and the SCI cost, and the TPM cost for dimensions up to 4900 (all but H$_{10}$). MP2 natural orbitals were tried first but coincide with the canonical orbitals for hydrogen chains in a minimal basis.
+\fig{dmrg}{Support $\Q$ estimated from a $D=16$ state. Panel a compares both widths with the exact support in 36 nondegenerate cases. Panel b shows the exact full configuration interaction (FCI) result in orange and both estimates in the same colors as panel a.}
 
-\textbf{Relative accuracy target.} For the 58 non-control cases we also use $\epsilon_{\mathrm{rel}}=0.01\,(\langle\phi_0|H|\phi_0\rangle-E_0)$, 1\% of the correlation energy relative to the starting state ($4\times10^{-4}$ to $1.4\times10^{-2}$~Ha for molecules, 0.02 to 0.2 in coupling units for spins). Supports are recomputed at $\epsilon_{\mathrm{rel}}$. Costs come from the stored TPM runs where they bracket $\epsilon_{\mathrm{rel}}$ (TPM is rerun otherwise), from the SCI trajectories and from the DMRG sweep records; one TPM failure (N$_2$ at 2.6~\AA) is censored as above.
+On all 37 geometries, $W/\Lambda$ ranges from 2.49 to 10.94, with median 5.08. The estimated support increases in 35 cases. Excluding degenerate C$_2$ at 1.60~\AA, Spearman correlations with exact $\Q$ are 0.960 for the exact width and 0.962 for $W$. Sector dimension alone gives 0.942. Median estimated-to-exact support ratios are 0.680 and 0.782. With $W$ the held-out TPM error is 0.641 versus 0.725 for size alone, using only these 36 molecules and four molecular families.
 
-\subsection{Evaluation}
+In \Hten\ at 3~\AA\ the exact support is 28,079. The estimates are 8,208 and 12,697. At 1.50~\AA\ the corresponding counts are 24,235, 479 and 501. High rank correlation therefore coexists with severe underestimation. This procedure removes the need for exact diagonalization in the width estimate, but coefficient enumeration can still be exponential, and one DMRG start can miss the relevant state.
+\clearpage
+\section{Sampling at fixed shot budgets}
+\label{sec:sample}
+We simulate noise-free sample-based Krylov quantum diagonalization (SKQD) for all 37 molecular geometries. Each trial starts at the canonical RHF determinant. We form the distributions of
+\begin{equation}
+  \phi_j=\exp[-ij\pi(H-cI)/\Lambda]\,\phi_0,\quad
+  c=(E_{\max}+E_0)/2,\quad j=0,\ldots,9 .
+\end{equation}
+We use the archived spectral endpoints and apply the matrix exponential to a vector by sparse arithmetic. The choice $K=10$ is an empirical sampling schedule. In particular, the odd-dimensional construction in the convergence analysis of Ref.~\cite{Rajakumar2026} does not justify this specific schedule. We diagonalize $H$ on the union of distinct sampled configurations at each checkpoint. We use exact energies for evaluation throughout.
 
-Each predictor (log-transformed and standardized) enters a linear model for $\log_{10}$ cost together with $\log\dim\mathcal H$, so a predictor scores only if it adds to system size. We score predictors on families held out of the fit: each of the nine families in Table~\ref{tab:bench} is predicted from a model fitted on the other eight (leave-one-family-out). We report the root-mean-square error (RMSE, in $\log_{10}$ cost; 0.3 means a factor of two) and the Spearman correlation of the held-out predictions. Repeated 5-fold cross-validation gives a similar ordering. Differences in RMSE carry 95\% intervals from a paired bootstrap over cases (4000 resamples). Failures at a target are censored at twice the largest resource tried; none occur at $\epsilon$, $0.1\epsilon$ or $10\epsilon$.
+\paragraph{Counting shots.} Cumulative checkpoints are $N=2^m$ for $m=4,\dots,22$. If the previous total is $T$, write $N-T=Kq+r$ with $0\le r<K$. Each state receives $q$ draws and the next $r$ states in cyclic order starting at $T\bmod K$ receive one more. This gives exactly $N$ draws and cumulative allocations differing by at most one. Rounding each batch upward for every state would instead use 80 draws at a nominal 64, and 16,440 at 16,384. All results here use the exact allocation in fresh simulations.
 
-\section{Results}
-\label{sec:results}
+\paragraph{Outcomes.} For each seed we record the first successful checkpoint and its support, assigning infinity to a miss. We take separate medians across seeds 1000--1002. Twenty-nine geometries succeed on all three seeds. Water at 3~\AA\ succeeds on two seeds, \Hten\ at 2.50~\AA\ on one, and six geometries on none. Thus 30 of 37 have a finite median. For these 30, the median ratio of sampled support to the smaller of the TPM and SCI budgets is 1.620. The ratio equals one on H$_6$ at 2~\AA\ and water at 0.96~\AA, and exceeds one on the other 28.
 
-\subsection{Which quantities predict classical cost}
+\begin{center}
+\captionof{table}{Sampling outcomes along the \Hten\ chain at 1.6 mHa. A dash denotes a missed median crossing by $2^{22}$ draws. The final column compares dimensions.}\label{tab:sk}
+\small
+\begin{tabular*}{.98\linewidth}{@{\extracolsep{\fill}}rrrrrr@{}}
+\toprule
+$R$ (\AA) & Hits & Median shots & Sampled size & $\min(k_{\rm T},k_{\rm SCI})$ & Ratio\\
+\midrule
+0.75 & 3/3 & 1,048,576 & 2,269 & 888 & 2.56\\
+1.00 & 3/3 & 2,097,152 & 7,915 & 4,238 & 1.87\\
+1.50 & 3/3 & 4,194,304 & 26,124 & 16,172 & 1.62\\
+2.00 & 0/3 & --- & --- & 25,269 & ---\\
+2.50 & 1/3 & --- & --- & 25,269 & ---\\
+3.00 & 3/3 & 262,144 & 13,444 & 724 & 18.57\\
+\bottomrule
+\end{tabular*}
+\end{center}
 
-Table~\ref{tab:rank} and Fig.~\ref{fig:rank} rank the predictors at the main target. Three findings stand out.
+The other five median misses are N$_2$ at 2.20 and 2.60~\AA, C$_2$ at 1.60 and 2.00~\AA, and water at 2.50~\AA. A three-seed median gives limited information about success probabilities. These comparisons omit evolution, state preparation, noise, determinant discovery work in the classical methods and the costs of repeated diagonalizations. They concern one reference, a fixed time grid and a finite budget. They cannot decide asymptotic quantum advantage~\cite{Lee2023}.
+\clearpage
+\section{Orbital choice changes the comparison}
+The ceiling $F(k)$ is a property of the exact state \emph{and} the orbital basis. We use the archived paired SCI trajectories to test how much the choice matters. In each of 37 geometries the alternatives to canonical RHF orbitals are CISD natural orbitals, ordered by occupation, and Boys-localized active orbitals. The frozen core is unchanged. The noncanonical runs select the lowest diagonal determinant in the new basis. Thus these results conflate representation and reference selection.
 
-\emph{The ratio at fixed $k$ is weak.} $\tau_{100}^2/\delta^2$ with a Hartree--Fock start predicts held-out TPM cost with RMSE 0.92 (Spearman 0.66). That beats the baseline of gap plus Hartree--Fock overlap (1.23; improvement 0.31, interval 0.12 to 0.55; Table~\ref{tab:boot}), but it is no better than $\tau_{100}^2$ alone (difference $+0.05$, interval $-0.03$ to $+0.13$). Dividing by the overlap does not help at fixed $k$. A multi-reference start changes little.
+In \Hten\ at 0.75~\AA, canonical SCI uses 888 determinants and Boys SCI uses 61,694. At 2.50~\AA\ the ordering reverses, with 25,269 and 1,735 determinants. We examine two retrospective selection rules. Choose between canonical and Boys orbitals using the lower variational energy at one or nine determinants. Ties within $10^{-9}$~Ha favor canonical. Every trajectory contains both pilot sizes. The decision requires no exact ground-state label.
 
-\emph{The theory's support sizes are strong.} $\stpm$ predicts held-out TPM cost with RMSE 0.33 (Spearman 0.95) and SCI cost with RMSE 0.37 (0.93); $\sskqd$ is close behind (0.37 and 0.41), statistically tied for TPM and slightly worse for SCI (Table~\ref{tab:boot}). Figure~\ref{fig:scatter} shows that TPM and SCI costs follow $\stpm$ nearly one-to-one over four decades. The $\ell_1$ norm is the best of the predictors that do not involve the target accuracy (0.61 and 0.55). Within single families the ordering is less clean: the Spearman correlation of $\stpm$ with TPM cost averages 0.62 within families, against 0.96 for $\sskqd$.
+\begin{center}
+\captionof{table}{SCI support relative to canonical orbitals at 1.6 mHa. Counts compare each geometry separately. The ratio is the geometric mean of paired support ratios.}\label{tab:orbitals}
+\small
+\begin{tabular*}{.98\linewidth}{@{\extracolsep{\fill}}lrrrr@{}}
+\toprule
+Policy & Smaller & Equal & Larger & Ratio\\
+\midrule
+CISD natural orbitals & 11 & 19 & 7 & 0.997\\
+Boys orbitals & 13 & 3 & 21 & 1.454\\
+Lower starting energy & 13 & 21 & 3 & 0.649\\
+Lower nine-determinant energy & 12 & 24 & 1 & 0.614\\
+\bottomrule
+\end{tabular*}
+\end{center}
 
-\emph{Nothing predicts DMRG.} The best held-out RMSE for bond dimension is 0.54 (stabilizer R\'enyi entropy), with Spearman 0.21; half-system entanglement does no better (0.55). Size alone gives 0.66. At these sizes bond dimensions span only about two decades and depend on the ordering and on whether the system is one-dimensional, which none of the configuration-basis quantities sees.
-
-\begin{table}[htbp]
-\centering\small
-\caption{Held-out ranking at the main target. RMSE in $\log_{10}$ cost and Spearman $\rho$ of predictions for families left out of the fit (66 cases).}
-\label{tab:rank}
-\input{tab_ranking.tex}
-\end{table}
-
-\begin{figure}[htbp]
-\centering
-\includegraphics[width=\textwidth]{figures/ranking.png}
-\caption{Held-out error of each predictor for the three classical methods (66 cases, main target). Orange: support sizes from the tail conditions of Ref.~\cite{Rajakumar2026}; blue: other ground-state quantities; grey: baselines. Dashed line: gap plus Hartree--Fock overlap.}
-\label{fig:rank}
-\end{figure}
-
-\begin{figure}[htbp]
-\centering
-\includegraphics[width=\textwidth]{figures/scatter.png}
-\caption{Measured cost against $\stpm$, the support needed for $\tau_s^2/\delta^2\le\epsilon/\Lambda$, computed from the exact ground state. Grey line: cost equal to support.}
-\label{fig:scatter}
-\end{figure}
-
-\subsection{Robustness to the accuracy target}
-
-Table~\ref{tab:thr} repeats the ranking at other targets. At $0.1\epsilon$ the support predictors remain best (RMSE 0.13 for TPM). At $10\epsilon$ the $\ell_1$ norm edges ahead (0.54 against 0.57 for $\stpm$), as expected when the support predictors are evaluated at the wrong $\epsilon$. At $\Delta/4$ nothing beats size alone: for strongly gapped molecules $\Delta/4$ is a very loose target, costs collapse, nine cases fail outright, and supports computed at 1.6~mHa no longer describe the task. The conclusions above therefore hold for targets near chemical accuracy, which is where they matter.
-
-\begin{table}[htbp]
-\centering\small
-\caption{Best held-out predictor at each accuracy target, with the RMSE of $\stpm$ (computed at the main $\epsilon$) and of the baseline.}
-\label{tab:thr}
-\input{tab_threshold.tex}
-\end{table}
-
-\begin{table}[htbp]
-\centering\footnotesize
-\caption{Paired bootstrap of held-out RMSE differences (A minus B; negative favours A). $s_{\mathrm{TPM}}$ and $s_{\mathrm{SKQD}}$ are the supports for Eqs.~(\ref{eq:tpm}) and (\ref{eq:skqd}).}
-\label{tab:boot}
-\input{tab_bootstrap.tex}
-\end{table}
-
-\subsection{Is any molecule in the quantum-favourable regime?}
-
-The regime of Ref.~\cite{Rajakumar2026} is a statement about scaling, so we test it within families of fixed geometry or coupling as the system grows (Fig.~\ref{fig:regime}, Table~\ref{tab:regime}). We evaluate $\tau^2$ at polynomial budgets $s=n$, $n^{1.5}$ and $n^2$ for $n$ qubits and call a series in the regime if $\tau_s^2$ and $\delta^2$ both decrease while their ratio stays bounded and the gap decreases.
-
-No series qualifies. In hydrogen chains $\delta^2$ falls slowly with size (slopes $-0.002$ to $-0.08$ per qubit in $\log_{10}$), while $\tau_n^2$ \emph{grows} (slopes $+0.09$ to $+0.10$) and approaches one for stretched chains: the ground state spreads over more configurations than any polynomial budget holds, so the ratio grows. This is hard for TPM and SKQD alike, and the support needed by the two conditions stays within a factor of about one of each other (Fig.~\ref{fig:regime}, third panel); for compact chains, where $\delta^2>1/4$, the TPM condition is actually the weaker one. N$_2$, H$_2$O and C$_2$ have only one size each and cannot be tested this way.
-
-The only series in which the TPM and SKQD requirements separate are the spin chains with very small N\'eel overlap, and the factoring-style controls, where the TPM/SKQD support ratio grows to about two by 20 qubits while the gap shrinks. For the spin chains the tail $\tau_n^2$ is already near one, so neither condition is met at polynomial cost; only the controls approach the regime the paper describes, which is what they were built to do.
-
-\begin{figure}[htbp]
-\centering
-\includegraphics[width=\textwidth]{figures/regime.png}
-\caption{Size trends within each family series: overlap $\delta^2$ with the starting state, tail $\tau_n^2$ beyond the top $n$ configurations ($n$ = qubits), ratio of the supports required by the TPM and SKQD conditions, and spectral gap.}
-\label{fig:regime}
-\end{figure}
-
-\begin{table}[htbp]
-\centering\footnotesize
-\caption{Per-series slopes against qubit number (per qubit, $\log_{10}$) with $s=n$, and whether the series meets the regime criterion at any of the budgets $n$, $n^{1.5}$, $n^2$.}
-\label{tab:regime}
-\input{tab_regime.tex}
-\end{table}
-
-\subsection{Cheap estimates}
-
-$\stpm$ needs the exact ground state, so it is useful only if it can be estimated cheaply. We evaluated the same support condition on amplitudes from DMRG at $D=4$, 8 and 16 (contracting the MPS to amplitudes), from a pilot selected-CI run at one tenth of the SCI cost at $10\epsilon$, and from CASSCF wavefunctions for molecules (Table~\ref{tab:cheap}, Fig.~\ref{fig:cheap}).
-
-The $D=16$ estimate tracks the exact support closely (Spearman 0.96 overall, 0.93 for molecules, 1.00 for spins) and predicts held-out TPM cost with RMSE 0.64, halfway between the exact predictor (0.33) and the baseline (1.23). $D=4$ fails on the controls, overestimating their supports by orders of magnitude, and underestimates stretched molecules. The pilot SCI estimate saturates at small supports. CASSCF amplitudes in small active spaces do not track the support at all (Spearman 0.05): the relevant tail lies outside the active space. The cheap estimates do not help predict DMRG cost.
-
-\begin{table}[htbp]
-\centering\footnotesize
-\caption{Cheap estimates of the support size: Spearman correlation with the exact $\stpm$ by group, and held-out RMSE when the estimated $\sskqd$ is used as predictor.}
-\label{tab:cheap}
-\input{tab_cheap.tex}
-\end{table}
-
-\begin{figure}[htbp]
-\centering
-\includegraphics[width=\textwidth]{figures/cheap_vs_exact.png}
-\caption{Support for the TPM condition estimated from approximate states against the exact value. Grey line: equality.}
-\label{fig:cheap}
-\end{figure}
-
-\section{Further tests}
-\label{sec:extra}
-
-\subsection{Simulated SKQD sample cost}
-
-With 10 Krylov states, SKQD reaches the target within $2^{22}$ shots in 44 of the 66 cases (Fig.~\ref{fig:extra}a). Of the nine misses small enough to retry, seven are reached with 100 Krylov states; the two that are not, C$_2$ at 1.6 and 2.0~\AA, have a Hartree--Fock determinant orthogonal to the ground state to round-off ($\delta^2\sim10^{-25}$, most likely a symmetry mismatch), which no Krylov space built on it can repair. The other 13 misses (H$_{10}$ at 2.0 and 2.5~\AA, the largest spin models and the larger controls) were not retried.
-
-Where it succeeds, the SKQD subspace size tracks the TPM cost (Spearman 0.93, $n=51$) and $\sskqd$ (0.95). It is a median 1.5 times the cheaper of TPM and SCI (1.6 for molecules and 1.4 for spins with 10 states) and is never less than half of it. The lowest ratios, 0.76, are for the smallest controls with 100 Krylov states (35 configurations against 45 for TPM). The number of shots ranges from $2^6$ to $2^{22}$ and correlates more weakly with $\sskqd$ (0.71).
-
-Ideal sampling from the exact ground state reaches the target in 58 cases and needs a subspace equal to the classical cost at the median (ratio 1.0; Fig.~\ref{fig:extra}b). It is at least twice as cheap in seven cases: the four controls with $\beta=0.3$ (10 configurations against 45 to 91), C$_2$ at 1.6 and 2.0~\AA\ (690 and 583 against 2896 and 4900) and H$_2$O at 3.0~\AA\ (6 against 16). In each of these, $\phi_0$ has a very small overlap with the ground state, so a method that starts from $\phi_0$ must find a state it barely sees; a sampler with direct access to the ground state does not. Our simulated SKQD starts from the same $\phi_0$ and gains nothing in these cases. Across the non-control cases, the ratio of SKQD to classical cost is not predicted by $\tau_{100}^2/\delta^2$ (Spearman 0.20, $n=49$) or by $\delta^2$ ($-0.23$). At these sizes, therefore, sampling from a Krylov space on the same reference does not reduce the classical diagonalization cost, and the advantage that the bounds describe appears only for a sampler with better access to the ground state than $\phi_0$ gives, here only for the controls built for that purpose and for starts that a symmetry-adapted reference would fix.
-
-\begin{figure}[htbp]
-\centering
-\includegraphics[width=\textwidth]{figures/extra_tests.png}
-\caption{(a) Subspace size at which simulated SKQD from $\phi_0$ reaches the target, against the cheaper of TPM and SCI; filled: 10 Krylov states, open: reached only with 100. (b) The same for ideal sampling from the exact ground state. (c) SCI cost against $\stpm$ for the 37 molecules in canonical (HF), CISD natural and Boys-localized orbitals; open markers have $\delta^2<10^{-6}$. Cases not reached within $2^{22}$ shots are omitted from (a) and (b). Grey lines: equality.}
-\label{fig:extra}
-\end{figure}
-
-\subsection{Other orbital bases}
-
-CISD natural orbitals change almost nothing: the median ratio of $\delta^2$ to its canonical-orbital value is 1.00 and the median ratio of SCI costs is 1.0. Boys-localized orbitals change a great deal. The overlap of the lowest determinant with the ground state falls by a median factor of about 5000, and below $10^{-6}$ in 16 of 37 cases. SCI cost rises by more than 1.5 times in 18 cases and falls by as much in 12: stretched geometries become much cheaper, because localized orbitals match their covalent structure (H$_{10}$ at 2.5~\AA: 1735 determinants against 25{,}269; N$_2$ at 2.6~\AA: 15 against 118; H$_2$O at 3.0~\AA: 1 against 30).
-
-The ranking survives the change of basis (Table~\ref{tab:orb}). Pooled over the three bases, $\stpm$ remains the best held-out predictor for TPM (RMSE 0.44) and SCI (0.61), ahead of $\tau_{100}^2/\delta^2$ (0.76 and 0.82) and size alone (0.88 and 0.96); within each basis its Spearman correlation with SCI cost is 0.92, 0.94 and 0.84. When the basis changes, the change in $\log\stpm$ tracks the change in log SCI cost (Spearman 0.86 for Boys against canonical orbitals), better than the change in $\tau_{100}^2/\delta^2$ (0.52) or in $\tau_{100}^2$ (0.75).
-
-The localized basis also shows where the TPM condition is loose. Equation~\eqref{eq:tpm} needs $\delta^2>0$; with $\delta^2<10^{-6}$, $\stpm$ overestimates the measured cost (median 1.7 times the TPM cost and 1.5 times the SCI cost), most strikingly for H$_8$ at 3.0~\AA, where $\stpm=2169$ but TPM needs 32 configurations from a start with $\delta^2=3\times10^{-8}$. The overlap-free $\sskqd$ is then the better predictor (median 0.92 of the SCI cost; held-out RMSE for TPM 0.46 against 0.69 for $\stpm$ in the Boys basis). A small overlap does not, by itself, make TPM hard here.
-
-No series enters the favourable regime in either new basis. In CISD natural orbitals the hydrogen chains behave as in canonical orbitals ($\delta^2$ slopes $-0.07$ to $+0.004$ per qubit, $\tau_n^2$ slopes $+0.06$ to $+0.10$). In Boys orbitals $\delta^2$ falls steeply (slopes $-0.87$ to $-1.15$, reaching round-off by 20 qubits) while $\tau_n^2$ still grows ($+0.02$ to $+0.18$), so the ratio diverges instead of staying bounded. At stretched geometries the localized basis does concentrate the state ($\tau_{100}^2=0.04$ for H$_{10}$ at 3.0~\AA, against 0.72 in canonical orbitals) while the overlap vanishes, which is the shape of the regime; but TPM and SCI then find the state cheaply all the same.
-
-\begin{table}[!ht]
-\centering\footnotesize
-\caption{Predictors across orbital bases (37 molecules in canonical, CISD natural and Boys-localized orbitals). Held-out (leave-one-family-out) RMSE in $\log_{10}$ cost with the three bases pooled (TPM: 97 cases, without H$_{10}$ in the new bases; SCI: 111), and Spearman correlation of each predictor with SCI cost within each basis.}
-\label{tab:orb}
-\input{tab_orbitals.tex}
-\end{table}
-
-\subsection{A relative accuracy target}
-
-Table~\ref{tab:rel} compares the held-out ranking for the 58 non-control cases at 1.6~mHa and at 1\% of the correlation energy. Two points stand out. First, without the controls, size alone already predicts cost fairly well at the absolute target (RMSE 0.59 for TPM against 1.15 with the controls included), so much of the margin in Table~\ref{tab:rank} comes from the controls. Second, at the relative target the support predictor's advantage shrinks further. For TPM, $\stpm$ gives 0.47 against 0.56 for size alone, a gain of 0.09 (interval 0.03 to 0.18) where it was 0.24 at 1.6~mHa. For SCI the gain vanishes: 0.53 against 0.55 (difference $-0.02$, interval $-0.10$ to $+0.08$). The ratio $\tau_{100}^2/\delta^2$ lies in between (0.52 and 0.53) and is not significantly better than size (TPM: $-0.04$, interval $-0.08$ to $0.00$). Nothing predicts DMRG at either target. The correlation of $\stpm/\dim\mathcal H$ with cost$/\dim\mathcal H$ drops from 0.81 to 0.57 for TPM.
-
-The absolute threshold therefore does much of the work at chemical accuracy: a fixed error in hartree is easy to reach for stretched systems with little correlation energy left, and the support evaluated at that error captures this. At a fixed fraction of the correlation energy, cost in each family is closer to a fixed fraction of the Hilbert space, and the theory's quantities add little to size.
-
-\begin{table}[!ht]
-\centering\small
-\caption{Held-out RMSE ($\log_{10}$ cost) for the 58 non-control cases at the absolute target (1.6~mHa, or 1.6 in coupling units for spins) and at 1\% of the correlation energy relative to $\phi_0$, with supports recomputed at each target.}
-\label{tab:rel}
-\input{tab_relE.tex}
-\end{table}
+The one-determinant rule selects a smallest or tied space in 34 cases, the nine-determinant rule in 35. Both have median ratio one. The largest error of the first rule occurs for water at 2~\AA, where it selects 290 determinants instead of 38. The nine-determinant rule corrects that choice. If $p$ is the pilot size and $k$ the final selected support, charging $p+\max(p,k)$ for both arms raises the two geometric ratios to 0.684 and 0.836. Even this accounting excludes integral transformations, the search of the Hamiltonian diagonal and repeated selections. These exploratory choices require evaluation on new geometries before any resource claim.
 
 \section{Discussion}
+The sharp fall in the energy cost of stretched \Hten\ has a direct interpretation. As the chain stretches from 2.50 to 3.00~\AA, the SCI support drops from 25,269 to 1,110 while the exact tail feature $\Q$ changes only from 28,230 to 28,079. At the latter spacing the ground-state distribution is still broad, yet energies of many excited states are close to the ground energy. A small determinant space can give a chemically accurate energy even when it necessarily excludes a large part of the ground state. The observed spin decomposition quantifies one contribution to this effect.
 
-\paragraph{What the support predictor does and does not show.} TPM and SCI are both, in effect, searches for a small set of configurations that carries enough of the ground-state weight; their measured costs are within a factor of about 1.1 of each other for molecules (median ratio 1.10). The quantity $\stpm$ asks how large such a set must be. That it predicts their cost so well is therefore a consistency check of Ref.~\cite{Rajakumar2026}, showing that the tail conditions are close to tight in practice with $\sigma\approx1$, rather than an independent cheap diagnostic. The non-trivial content is that the ratio at a \emph{fixed} $k$, which is what one might compute as a quick test, is much weaker than the support size at the target accuracy, and that dividing by $\delta^2$ adds little over $\tau^2$ alone.
+The fixed-$k$ ratio and the target-dependent supports address different tasks. The ratio asks how much probability lies beyond an arbitrary cutoff relative to a particular starting amplitude. The supports ask where the tail falls below an accuracy-dependent threshold. Neither accounts for where the omitted weight lies in the excitation spectrum. That missing information matters most near a small gap.
+\clearpage
+\section{Conclusions and scope}
+At chemical accuracy, the four hydrogen chains exhibit a systematic decline in squared ground-state overlap from about 83\% to 36\% at 3~\AA\ spacing. In \Hten, neither of the two energy-selected supports can represent even a 70\%-fidelity state in the chosen basis. Restoring singlet symmetry recovers only part of the missing overlap. A gap-scaled energy tolerance gives a useful certificate at a much higher observed support.
 
-\paragraph{DMRG.} None of the configuration-basis quantities predicts bond dimension, and half-system entanglement does not either. At $\le20$ qubits DMRG costs are small and compressed, so this may reflect limited dynamic range more than a fundamental gap; but it means the theory's quantities say nothing about the strongest classical competitor for one-dimensional systems.
+These observations concern small active spaces, a minimal basis, four chain lengths and a fixed energy tolerance per system. The direct overlaps apply to the reconstructed states in Table~\ref{tab:chain}. The other benchmark cases inform the prediction of energy cost. They do not establish a general trend in fidelity. For state preparation we recommend reporting the sector, orbital basis, achieved energy and an independent overlap diagnostic, or a lower bound obtained from a reliable spectral gap. If the physical target is a nearly degenerate manifold, its projector should define the fidelity.
 
-\paragraph{The threshold.} An absolute target of 1.6~mHa makes strongly stretched molecules cheap, because little correlation energy remains to be recovered; the clearest case is H$_{10}$ at 3.0~\AA, where the TPM condition calls for about 30{,}000 configurations but 724 suffice. The relative-target test shows that this is more than one outlier: at 1\% of the correlation energy the support predictor adds only a little to system size for TPM and nothing for SCI. The predictive power reported in Section~\ref{sec:results} should therefore be read as a statement about chemical accuracy, not about hardness in general.
+\paragraph{Data and reproducibility.} The accompanying source package includes the analysis inputs, sampling trajectories, support curves, fixed-bond-dimension probability records, code for the new calculations and figure sources. Archived budgets and orbital data come from Ref.~\cite{archive}. All sampling results are classical simulations. No quantum processor was used.
 
-\paragraph{Implications for quantum sampling.} No molecular family we studied behaves as the bounds require for a quantum advantage. The failure mode is not that molecules are too easy, but that the tail and the overlap move in opposite directions: as hydrogen chains grow, the ground state spreads out faster than the Hartree--Fock overlap decays. That makes them hard for SKQD's own condition, Eq.~\eqref{eq:skqd}, at polynomial sample counts, not only for TPM. The SKQD simulation agrees: from the same reference, the sampled subspace is no smaller than what TPM or SCI need. The cases where ideal sampling wins are those where the reference barely overlaps the ground state, which is a property of the reference that classical methods can also address, for instance with symmetry-adapted or localized starting states.
+\paragraph{Acknowledgements.} Claude (Anthropic) assisted with the original computations and draft. ChatGPT (OpenAI) assisted with numerical reconstruction, analysis and manuscript revision.
 
-\paragraph{Limitations.} The main limitation is size. With at most 20 qubits, four sizes per family at most, and a minimal basis, we observe trends rather than asymptotics, and a regime that appears only at 50--100 qubits or in larger bases would be invisible here; within-family slopes rest on three or four points. The benchmark covers one-dimensional chains and small molecules near the dissociation limit, not transition-metal or strongly correlated two-dimensional systems, where the balance could differ. Our TPM uses a fixed stall window, so some costs at very small gaps may be underestimates of what a patient run would need, and the SCI pilot budget was set from the measured SCI cost and so borrows some information from the answer. C$_2$ at 1.60~\AA\ has a degenerate ground state, which makes its overlap basis-dependent. The SKQD simulation is noise-free, uses at most 100 Krylov states with a fixed time step and caps the shots at $2^{22}$, so it bounds what a device could do from the same reference rather than modelling one. The relative target is measured from the lowest-energy determinant of each basis, so it is not identical across bases. Finally, our controls are small toy instances of the construction in Ref.~\cite{Rajakumar2026}, not hard instances in any complexity-theoretic sense.
-
-\section{Conclusion}
-
-Against the stopping rules we set, the study passes: several predictors beat gap plus overlap, and a cheap estimate tracks the best one. But the predictor that works is the paper's support condition at the target accuracy, not the ratio $\tau^2/\delta^2$ at fixed $k$, and its advantage over system size alone largely disappears at a relative accuracy target. No molecule we studied, in canonical, natural or localized orbitals, shows the behaviour the bounds associate with a quantum-sampling advantage, and simulated SKQD from the same reference needs no fewer configurations than TPM or SCI. The natural next steps are larger active spaces and bases with DMRG-estimated supports, which the cheap-estimate results suggest is feasible, and SKQD with noise and longer Krylov spaces on systems beyond exact diagonalization.
-
-\paragraph{Data and code.} The code, the per-case results (exact-diagonalization summaries, predictors, costs and the additional tests), the figures and the \LaTeX\ source of this paper are available at \url{https://github.com/gutama/tailtooverlapratio}.
-
-\paragraph{Acknowledgements.} Computations and a first draft of this manuscript were produced with the help of Claude (Anthropic).
-
-\begin{thebibliography}{99}
-
-\bibitem{Rajakumar2026}
-J.~Rajakumar, S.~Lee, R.~Molteni, J.~Zhou, J.~Robledo-Moreno, S.~Sharma, W.~Kirby and A.~Deshpande,
-``Computational complexity of sample-based quantum diagonalization,''
-arXiv:2612.31330 (2026).
-
+\begingroup\small
+\begin{thebibliography}{99}\setlength{\itemsep}{2pt}\setlength{\parskip}{0pt}
 \bibitem{RobledoMoreno2025}
 J.~Robledo-Moreno, M.~Motta \emph{et al.},
 ``Chemistry beyond the scale of exact diagonalization on a quantum-centric supercomputer,''
-Sci.\ Adv.\ (2025), \href{https://doi.org/10.1126/sciadv.adu9991}{doi:10.1126/sciadv.adu9991}; arXiv:2405.05068.
-
+Sci.\ Adv.\ (2025), \href{https://doi.org/10.1126/sciadv.adu9991}{doi:10.1126/sciadv.adu9991}, arXiv:2405.05068.
 \bibitem{Yu2025}
 J.~Yu, J.~Robledo-Moreno \emph{et al.},
 ``Quantum-centric algorithm for sample-based Krylov diagonalization,''
 arXiv:2501.09702 (2025).
-
-\bibitem{Lee2023}
-S.~Lee \emph{et al.},
-``Evaluating the evidence for exponential quantum advantage in ground-state quantum chemistry,''
-Nat.\ Commun.\ \textbf{14}, 1952 (2023), \href{https://doi.org/10.1038/s41467-023-37587-6}{doi:10.1038/s41467-023-37587-6}.
-
-\bibitem{Kitaev2002}
-A.~Yu.~Kitaev, A.~H.~Shen and M.~N.~Vyalyi,
-\emph{Classical and Quantum Computation}, Graduate Studies in Mathematics \textbf{47} (AMS, 2002),
-\href{https://doi.org/10.1090/gsm/047}{doi:10.1090/gsm/047}.
-
+\bibitem{Rajakumar2026}
+J.~Rajakumar, S.~Lee, R.~Molteni, L.~Zhou, J.~Robledo-Moreno, K.~Sharma, W.~Kirby and A.~Deshpande,
+``Computational complexity of sample-based quantum diagonalization,''
+arXiv:2612.31330 (2026).
+\bibitem{archive}
+G.~Utama, \emph{Tail-to-overlap benchmark}, numerical archive and code, revision
+\href{https://github.com/gutama/tailtooverlapratio/tree/6582d40b5bd2ee7594c1d9d22d2ab06e10974417}{\texttt{6582d40b}} (2026).
 \bibitem{Sun2020}
 Q.~Sun \emph{et al.},
 ``Recent developments in the PySCF program package,''
 J.\ Chem.\ Phys.\ \textbf{153}, 024109 (2020), \href{https://doi.org/10.1063/5.0006074}{doi:10.1063/5.0006074}.
-
-\bibitem{Leone2022}
-L.~Leone, S.~F.~E.~Oliviero and A.~Hamma,
-``Stabilizer R\'enyi entropy,''
-Phys.\ Rev.\ Lett.\ \textbf{128}, 050402 (2022), \href{https://doi.org/10.1103/PhysRevLett.128.050402}{doi:10.1103/PhysRevLett.128.050402}.
-
 \bibitem{Huron1973}
 B.~Huron, J.~P.~Malrieu and P.~Rancurel,
 ``Iterative perturbation calculations of ground and excited state energies from multiconfigurational zeroth-order wavefunctions,''
 J.\ Chem.\ Phys.\ \textbf{58}, 5745 (1973), \href{https://doi.org/10.1063/1.1679199}{doi:10.1063/1.1679199}.
-
-\bibitem{Holmes2016}
-A.~A.~Holmes, N.~M.~Tubman and C.~J.~Umrigar,
-``Heat-bath configuration interaction: an efficient selected configuration interaction algorithm inspired by heat-bath sampling,''
-J.\ Chem.\ Theory Comput.\ \textbf{12}, 3674 (2016), \href{https://doi.org/10.1021/acs.jctc.6b00407}{doi:10.1021/acs.jctc.6b00407}.
-
 \bibitem{White1992}
 S.~R.~White,
 ``Density matrix formulation for quantum renormalization groups,''
 Phys.\ Rev.\ Lett.\ \textbf{69}, 2863 (1992), \href{https://doi.org/10.1103/PhysRevLett.69.2863}{doi:10.1103/PhysRevLett.69.2863}.
-
 \bibitem{Zhai2023}
 H.~Zhai \emph{et al.},
 ``Block2: a comprehensive open source framework to develop and apply state-of-the-art DMRG algorithms in electronic structure and beyond,''
 J.\ Chem.\ Phys.\ \textbf{159}, 234801 (2023), \href{https://doi.org/10.1063/5.0180424}{doi:10.1063/5.0180424}.
-
-\end{thebibliography}
-\end{document}
+\bibitem{Lee2023}
+S.~Lee \emph{et al.},
+``Evaluating the evidence for exponential quantum advantage in ground-state quantum chemistry,''
+Nat.\ Commun.\ \textbf{14}, 1952 (2023), \href{https://doi.org/10.1038/s41467-023-37587-6}{doi:10.1038/s41467-023-37587-6}.
+\end{thebibliography}\endgroup\end{document}

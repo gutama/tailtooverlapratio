@@ -96,11 +96,14 @@ def sample_cost(H, cdfs, E0, eps_list, seeds=3, mmin=4, mmax=22):
         for m in range(mmin, mmax + 1):
             N = 2 ** m
             add = N - total
-            each = int(np.ceil(add / K))
-            for c in cdfs:
-                x = np.searchsorted(c, rng.random(each))
+            q, r = divmod(add, K)
+            cursor = total % K
+            for j, c in enumerate(cdfs):
+                each = q + int((j - cursor) % K < r)
+                x = np.searchsorted(c, rng.random(each), side="right")
                 mask[np.minimum(x, dim - 1)] = True
-            total = N
+                total += each
+            assert total == N
             idx = np.nonzero(mask)[0]
             if len(idx) != nsub_last:
                 err = solvers.subspace_ground(H, idx)[0] - E0
